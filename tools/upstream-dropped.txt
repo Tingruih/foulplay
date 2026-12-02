@@ -1,0 +1,32 @@
+# Paths foulplay removed from upstream ipatool, as bash glob patterns
+# (`*` also matches `/`). tools/sync-upstream.sh deletes any merged path that
+# matches, so upstream edits to these files, and new upstream files for these
+# features, never come back. One pattern per line; `#` starts a comment.
+
+# list-purchases
+cmd/purchases*.go
+pkg/appstore/appstore_owned_apps*.go
+
+# get-version-metadata (and the code only it used)
+cmd/get_version_metadata*.go
+pkg/appstore/appstore_get_version_metadata*.go
+pkg/appstore/appstore_partial_zip*.go
+pkg/appstore/appstore_macos_version_metadata*.go
+pkg/appstore/appstore_macos_preflight_metadata*.go
+
+# MCP server
+cmd/mcp*.go
+
+# Windows
+*_windows.go
+*_windows_test.go
+*_windows_*.go
+internal/sap/unicorn/archive_tar_zstd*.go
+internal/sap/unicorn/runtime_patch*.go
+
+# iOS CLI build
+*_ios.go
+*_ios_test.go
+tools/build-ios.sh
+tools/patches/*
+resources/ios-entitlements.plist
