@@ -50,7 +50,8 @@ fi
 tree=$(git rev-parse "$snapshot^{tree}")
 
 if [ -z "$base" ]; then
-	base=$(git log --format='%H %T' "$ref" | awk -v t="$tree" '$2 == t { print $1; exit }')
+	# awk reads everything (no early exit) so git log never gets SIGPIPE under pipefail.
+	base=$(git log --format='%H %T' "$ref" | awk -v t="$tree" '$2 == t && !found { print $1; found = 1 }')
 fi
 
 if [ -z "$base" ]; then
