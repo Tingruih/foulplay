@@ -1,7 +1,6 @@
 package cmd
 
 const (
-	ConfigDirectoryName = ".ipatool"
 	CookieJarFileName   = "cookies"
-	KeychainServiceName = "ipatool-auth.service"
+	KeychainServiceName = "foulplay-auth.service"
 )

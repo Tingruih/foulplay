@@ -433,11 +433,6 @@ var _ = Describe("AppStore (Download Customer Messages)", func() {
 
 			return err
 		}),
-		Entry("version metadata", func(store *appstore) error {
-			_, err := store.GetVersionMetadata(GetVersionMetadataInput{})
-
-			return err
-		}),
 	)
 })
 

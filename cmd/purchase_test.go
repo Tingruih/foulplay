@@ -104,10 +104,6 @@ func (*fakePurchaseAppStore) Search(input appstore.SearchInput) (appstore.Search
 	return appstore.SearchOutput{}, nil
 }
 
-func (*fakePurchaseAppStore) OwnedApps(input appstore.OwnedAppsInput) (appstore.OwnedAppsOutput, error) {
-	return appstore.OwnedAppsOutput{}, nil
-}
-
 func (f *fakePurchaseAppStore) Purchase(input appstore.PurchaseInput) error {
 	f.purchaseInput = input
 
@@ -122,10 +118,6 @@ func (*fakePurchaseAppStore) ReplicateSinf(input appstore.ReplicateSinfInput) er
 
 func (*fakePurchaseAppStore) ListVersions(input appstore.ListVersionsInput) (appstore.ListVersionsOutput, error) {
 	return appstore.ListVersionsOutput{}, nil
-}
-
-func (*fakePurchaseAppStore) GetVersionMetadata(input appstore.GetVersionMetadataInput) (appstore.GetVersionMetadataOutput, error) {
-	return appstore.GetVersionMetadataOutput{}, nil
 }
 
 func (*fakePurchaseAppStore) Bag(input appstore.BagInput) (appstore.BagOutput, error) {

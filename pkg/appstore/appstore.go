@@ -25,8 +25,6 @@ type AppStore interface {
 	Lookup(input LookupInput) (LookupOutput, error)
 	// Search searches the App Store for apps matching the specified term.
 	Search(input SearchInput) (SearchOutput, error)
-	// OwnedApps lists apps owned by the authenticated account.
-	OwnedApps(input OwnedAppsInput) (OwnedAppsOutput, error)
 	// Purchase acquires a license for the desired app.
 	// Note: only free apps are supported.
 	Purchase(input PurchaseInput) error
@@ -36,8 +34,6 @@ type AppStore interface {
 	ReplicateSinf(input ReplicateSinfInput) error
 	// VersionHistory lists the available versions of the specified app.
 	ListVersions(input ListVersionsInput) (ListVersionsOutput, error)
-	// GetVersionMetadata returns the metadata for the specified version.
-	GetVersionMetadata(input GetVersionMetadataInput) (GetVersionMetadataOutput, error)
 	// Bag fetches the bag which contains endpoint definitions.
 	Bag(input BagInput) (BagOutput, error)
 }
@@ -58,7 +54,6 @@ type appstore struct {
 	storefrontCountryCodes map[string]string
 	storefrontListLoaded   bool
 	bagClient              http.Client[bagResult]
-	ownedAppsClient        http.Client[[]byte]
 	httpClient             http.Client[interface{}]
 	macDecrypterFactory    macPackageDecrypterFactory
 	actionSignerFactory    ActionSignerFactory
@@ -111,7 +106,6 @@ func NewAppStore(args Args) AppStore {
 		storefrontClient:    http.NewClient[[]byte](clientArgs),
 		storefrontBagClient: http.NewClient[storefrontBagResult](http.Args{CookieJar: args.CookieJar, Timeout: http.DefaultAuthenticationTimeout, Executor: backend.Client("bag-direct")}),
 		bagClient:           http.NewClient[bagResult](http.Args{CookieJar: args.CookieJar, Timeout: http.DefaultAuthenticationTimeout, Executor: backend.Client("bag-direct")}),
-		ownedAppsClient:     http.NewClient[[]byte](clientArgs),
 		httpClient:          http.NewClient[interface{}](http.Args{CookieJar: args.CookieJar, Executor: backend.Client("transfer")}),
 		macDecrypterFactory: defaultMacPackageDecrypterFactory,
 		actionSignerFactory: actionSignerFactory,

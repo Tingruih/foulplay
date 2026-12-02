@@ -107,7 +107,9 @@ var _ = Describe("Account storefront recovery", func() {
 		Expect(acc.Pod).To(Equal("45"))
 		info, err := refreshed.AccountInfo()
 		Expect(err).NotTo(HaveOccurred())
-		Expect(info.Account).To(Equal(acc))
+		persisted := acc
+		persisted.Password = "" // foulplay never persists the Apple ID password.
+		Expect(info.Account).To(Equal(persisted))
 		input.Account = acc
 		Expect(refreshed.Purchase(input)).To(Succeed())
 	})

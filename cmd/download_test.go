@@ -155,6 +155,9 @@ var _ = Describe("Download command", func() {
 
 	It("retains the pending automatic purchase after refreshing authentication", func() {
 		store := &fakeDownloadAppStore{
+			// A password is only ever in memory (foulplay never persists it);
+			// with one present the expired token is refreshed in-process.
+			account:        appstore.Account{Email: "user@example.com", Password: "password"},
 			downloadErrors: []error{appstore.ErrLicenseRequired, nil},
 			purchaseErrors: []error{appstore.ErrPasswordTokenExpired, nil},
 		}
@@ -222,6 +225,25 @@ var _ = Describe("Download command", func() {
 		Entry("refreshes an expired token", []error{appstore.ErrPasswordTokenExpired, nil}, 0),
 		Entry("retains the refreshed token for a subsequent purchase", []error{appstore.ErrPasswordTokenExpired, appstore.ErrLicenseRequired, nil}, 1),
 	)
+
+	It("asks for a new login instead of re-authenticating when no password is stored", func() {
+		store := &fakeDownloadAppStore{
+			account:        appstore.Account{Email: "user@example.com", PasswordToken: "expired-token", StoreFront: "143441"},
+			downloadErrors: []error{appstore.ErrPasswordTokenExpired, nil},
+		}
+		previousDependencies := dependencies
+		DeferCleanup(func() { dependencies = previousDependencies })
+		dependencies.Logger = log.NewLogger(log.Args{})
+
+		cmd := downloadCmdWithAppStore(func() appstore.AppStore { return store })
+		cmd.SetArgs([]string{"--bundle-identifier", "com.example.app"})
+		cmd.SetContext(context.WithValue(context.Background(), interactiveKey, false))
+
+		err := cmd.Execute()
+		Expect(err).To(MatchError(errSessionExpired))
+		Expect(store.loginInputs).To(BeEmpty())
+		Expect(store.downloadInputs).To(HaveLen(1))
+	})
 
 	DescribeTable("downloads using the storefront persisted during purchase", func(refresh bool) {
 		original := appstore.Account{Email: "user@example.com", Password: "password", PasswordToken: "old-token", StoreFront: "143441-1,34"}
@@ -323,10 +345,6 @@ func (*fakeDownloadAppStore) Search(input appstore.SearchInput) (appstore.Search
 	return appstore.SearchOutput{}, nil
 }
 
-func (*fakeDownloadAppStore) OwnedApps(input appstore.OwnedAppsInput) (appstore.OwnedAppsOutput, error) {
-	return appstore.OwnedAppsOutput{}, nil
-}
-
 func (f *fakeDownloadAppStore) Purchase(input appstore.PurchaseInput) error {
 	f.purchaseInputs = append(f.purchaseInputs, input)
 	if f.purchaseStorefront != "" {
@@ -357,10 +375,6 @@ func (*fakeDownloadAppStore) ReplicateSinf(input appstore.ReplicateSinfInput) er
 
 func (*fakeDownloadAppStore) ListVersions(input appstore.ListVersionsInput) (appstore.ListVersionsOutput, error) {
 	return appstore.ListVersionsOutput{}, nil
-}
-
-func (*fakeDownloadAppStore) GetVersionMetadata(input appstore.GetVersionMetadataInput) (appstore.GetVersionMetadataOutput, error) {
-	return appstore.GetVersionMetadataOutput{}, nil
 }
 
 func (*fakeDownloadAppStore) Bag(input appstore.BagInput) (appstore.BagOutput, error) {

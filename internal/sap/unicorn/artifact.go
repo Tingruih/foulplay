@@ -64,34 +64,6 @@ func artifactFor(goos, goarch string) (artifact, error) {
 			member:        "unicorn/lib/libunicorn.so.2",
 			filename:      "libunicorn.so.2",
 		}, nil
-	case "windows/amd64":
-		return artifact{
-			url:           "https://github.com/unicorn-engine/unicorn/releases/download/2.1.4/windows-mingw64-shared.7z",
-			archiveSHA256: "0960f938e66fa12c448742bddd2a03aa88abeeb2b3cda7156493a2da86228d3a",
-			librarySHA256: "d8f9a89222ffa74493a1d47090e17f8e1db8ac171a3128c6a76a4ea09de11469",
-			member:        "bin/libunicorn.dll",
-			filename:      "libunicorn.dll",
-			format:        archiveSevenZip,
-		}, nil
-	case "windows/arm64":
-		return artifact{
-			url:           "https://mirror.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-unicorn-2.1.4-5-any.pkg.tar.zst",
-			archiveSHA256: "e28aab2165d9cff048c29c58d6a40eb97928b23cf8ddeb78056a4b5b9805ac61",
-			librarySHA256: "0ee1ebab91653645ef2b0615a8225123f7af9a49df4b6fcc5fb5d45d540ae9c2",
-			member:        "clangarm64/bin/libunicorn.dll",
-			filename:      "libunicorn.dll",
-			format:        archiveTarZstd,
-			dependencies: []artifact{
-				{
-					url:           "https://mirror.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libwinpthread-14.0.0.r302.gd7f3c5201-1-any.pkg.tar.zst",
-					archiveSHA256: "dd20ad17543608915a2ff9ef6f39146d5621298531e0f50706fd1e78bf1da834",
-					librarySHA256: "b80722a2586c0d1de605724569a564f3c139d184deaa33b7df7415477d733467",
-					member:        "clangarm64/bin/libwinpthread-1.dll",
-					filename:      "libwinpthread-1.dll",
-					format:        archiveTarZstd,
-				},
-			},
-		}, nil
 	default:
 		return artifact{}, fmt.Errorf("unsupported platform %s/%s", goos, goarch)
 	}

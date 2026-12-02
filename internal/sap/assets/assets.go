@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/majd/ipatool/v2/internal/fphome"
 	"github.com/majd/ipatool/v2/internal/sap/machimage"
 )
 
@@ -202,12 +203,7 @@ func compactImage(name string, input []byte) ([]byte, error) {
 }
 
 func cacheDirectory() (string, error) {
-	root, err := os.UserCacheDir()
-	if err != nil {
-		return "", fmt.Errorf("find user cache directory: %w", err)
-	}
-
-	return filepath.Join(root, "ipatool", "sap", assetCacheDirectory), nil
+	return fphome.Cache("sap", assetCacheDirectory) //nolint:wrapcheck
 }
 
 func loadCachedBundle(directory string) (Bundle, bool) {

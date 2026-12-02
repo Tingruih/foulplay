@@ -6,8 +6,6 @@ type archiveFormat uint8
 
 const (
 	archiveZIP archiveFormat = iota
-	archiveSevenZip
-	archiveTarZstd
 )
 
 type archiveEntry struct {

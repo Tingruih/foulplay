@@ -3,8 +3,6 @@ package machine
 import (
 	"fmt"
 	"net"
-	"path/filepath"
-	"runtime"
 	"sync"
 
 	"github.com/majd/ipatool/v2/pkg/util/operatingsystem"
@@ -55,10 +53,6 @@ func (m *machine) MacAddress() (string, error) {
 }
 
 func (m *machine) HomeDirectory() string {
-	if runtime.GOOS == "windows" {
-		return filepath.Join(m.os.Getenv("HOMEDRIVE"), m.os.Getenv("HOMEPATH"))
-	}
-
 	return m.os.Getenv("HOME")
 }
 

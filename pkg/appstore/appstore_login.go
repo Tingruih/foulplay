@@ -270,7 +270,12 @@ func (t *appstore) login(email, password, authCode, guid, endpoint string, signe
 		Pod:                 pod,
 	}
 
-	data, err := json.Marshal(acc)
+	// foulplay never persists the Apple ID password: only the password token
+	// is saved. The returned account keeps it in memory for this process only.
+	stored := acc
+	stored.Password = ""
+
+	data, err := json.Marshal(stored)
 	if err != nil {
 		return Account{}, fmt.Errorf("failed to marshal json: %w", err)
 	}

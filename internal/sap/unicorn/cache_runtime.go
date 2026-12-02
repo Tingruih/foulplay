@@ -1,15 +1,13 @@
-//go:build !ios
-
 package unicorn
 
 import (
 	"context"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/majd/ipatool/v2/internal/fphome"
 )
 
 var artifactHTTPClient = &http.Client{Timeout: 2 * time.Minute}
@@ -30,12 +28,11 @@ func cachedRuntimePaths(ctx context.Context) (runtimePaths, error) {
 		return runtimePaths{}, err
 	}
 
-	cache, err := os.UserCacheDir()
+	root, err := fphome.Cache("unicorn", unicornVersion)
 	if err != nil {
-		return runtimePaths{}, fmt.Errorf("locate user cache: %w", err)
+		return runtimePaths{}, fmt.Errorf("locate cache: %w", err)
 	}
 
-	root := filepath.Join(cache, "ipatool", "unicorn", unicornVersion)
 	paths := runtimePaths{dependencies: make([]string, 0, len(selected.dependencies))}
 
 	for _, dependency := range selected.dependencies {

@@ -42,15 +42,12 @@ func ListVersionsCmd() *cobra.Command {
 				acc = infoResult.Account
 
 				if errors.Is(lastErr, appstore.ErrPasswordTokenExpired) {
-					loginResult, err := dependencies.AppStore.Login(appstore.LoginInput{
-						Email:    acc.Email,
-						Password: acc.Password,
-					})
+					refreshed, err := relogin(dependencies.AppStore, acc)
 					if err != nil {
 						return err
 					}
 
-					acc = loginResult.Account
+					acc = refreshed
 				}
 
 				app := appstore.App{ID: appID}

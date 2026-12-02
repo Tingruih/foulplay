@@ -53,15 +53,12 @@ func downloadCmdWithAppStore(appStore func() appstore.AppStore) *cobra.Command {
 
 			return retry.Do(func() error {
 				if errors.Is(lastErr, appstore.ErrPasswordTokenExpired) {
-					loginResult, err := store.Login(appstore.LoginInput{
-						Email:    acc.Email,
-						Password: acc.Password,
-					})
+					refreshed, err := relogin(store, acc)
 					if err != nil {
 						return err
 					}
 
-					acc = loginResult.Account
+					acc = refreshed
 				}
 
 				app := appstore.App{ID: appID, BundleID: bundleID}
