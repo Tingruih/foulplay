@@ -2,6 +2,11 @@
 # (`*` also matches `/`). tools/sync-upstream.sh deletes any merged path that
 # matches, so upstream edits to these files, and new upstream files for these
 # features, never come back. One pattern per line; `#` starts a comment.
+#
+# Keep patterns narrow: a too-broad pattern silently deletes code we need.
+# The sync script lists every file it deletes that upstream newly added, so
+# those can be double-checked. Content that must not return inside files we
+# keep is guarded separately by tools/foulplay-invariants.sh.
 
 # list-purchases
 cmd/purchases*.go
@@ -17,16 +22,26 @@ pkg/appstore/appstore_macos_preflight_metadata*.go
 # MCP server
 cmd/mcp*.go
 
-# Windows
+# Windows. Go only builds *_windows.go / *_windows_<arch>.go for GOOS=windows,
+# so dropping them cannot affect macOS/Linux builds.
 *_windows.go
 *_windows_test.go
-*_windows_*.go
+*_windows_amd64.go
+*_windows_arm64.go
+*_windows_386.go
+*_windows_other.go
 internal/sap/unicorn/archive_tar_zstd*.go
 internal/sap/unicorn/runtime_patch*.go
 
-# iOS CLI build
-*_ios.go
-*_ios_test.go
+# iOS CLI build. Go only builds *_ios.go for GOOS=ios. Limited to the
+# packages that had them, so an upstream file about iOS *apps* elsewhere
+# (for example in pkg/appstore) is never dropped by accident.
+cmd/*_ios.go
+cmd/*_ios_test.go
+internal/sap/unicorn/*_ios.go
+internal/sap/unicorn/*_ios_test.go
+pkg/util/machine/*_ios.go
+pkg/util/machine/*_ios_test.go
 tools/build-ios.sh
 tools/patches/*
 resources/ios-entitlements.plist
