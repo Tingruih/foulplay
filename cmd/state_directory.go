@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/majd/ipatool/v2/internal/fphome"
-	"github.com/majd/ipatool/v2/pkg/util/operatingsystem"
+	"github.com/Tingruih/foulplay/internal/fphome"
+	"github.com/Tingruih/foulplay/pkg/util/operatingsystem"
 )
 
 // StateDirectoryName is the session-state subdirectory of ~/.foulplay.

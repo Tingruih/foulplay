@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/majd/ipatool/v2/internal/sap/unicorn"
+	"github.com/Tingruih/foulplay/internal/sap/unicorn"
 )
 
 const (

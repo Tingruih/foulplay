@@ -10,7 +10,7 @@ import (
 
 	"howett.net/plist"
 
-	apphttp "github.com/majd/ipatool/v2/pkg/http"
+	apphttp "github.com/Tingruih/foulplay/pkg/http"
 )
 
 const (

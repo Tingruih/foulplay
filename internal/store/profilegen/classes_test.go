@@ -1,7 +1,7 @@
 package profilegen
 
 import (
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

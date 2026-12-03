@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 )
 
 type collector struct {

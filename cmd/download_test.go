@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/majd/ipatool/v2/pkg/appstore"
-	"github.com/majd/ipatool/v2/pkg/log"
+	"github.com/Tingruih/foulplay/pkg/appstore"
+	"github.com/Tingruih/foulplay/pkg/log"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

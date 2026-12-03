@@ -22,7 +22,7 @@ import (
 	"github.com/majd/go-apfs/pkg/disk"
 	"github.com/majd/go-apfs/pkg/disk/dmg"
 	"github.com/majd/go-apfs/types"
-	"github.com/majd/ipatool/v2/internal/sap/machimage"
+	"github.com/Tingruih/foulplay/internal/sap/machimage"
 )
 
 const (

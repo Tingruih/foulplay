@@ -9,9 +9,9 @@ import (
 	gohttp "net/http"
 	"time"
 
-	"github.com/majd/ipatool/v2/pkg/http"
-	"github.com/majd/ipatool/v2/pkg/keychain"
-	"github.com/majd/ipatool/v2/pkg/util/machine"
+	"github.com/Tingruih/foulplay/pkg/http"
+	"github.com/Tingruih/foulplay/pkg/keychain"
+	"github.com/Tingruih/foulplay/pkg/util/machine"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"

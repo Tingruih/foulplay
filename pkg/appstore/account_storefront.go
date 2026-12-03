@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/byteness/keyring"
-	"github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/pkg/http"
 )
 
 func purchaseStorefrontCorrection(result purchaseResult, current string) string {

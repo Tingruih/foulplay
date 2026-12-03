@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
-	"github.com/majd/ipatool/v2/internal/sap/machine"
-	"github.com/majd/ipatool/v2/internal/store/emulator"
-	"github.com/majd/ipatool/v2/internal/store/profile"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/sap/machine"
+	"github.com/Tingruih/foulplay/internal/store/emulator"
+	"github.com/Tingruih/foulplay/internal/store/profile"
 )
 
 // StoreAMDHeaders executes AppleMediaServices' type-2 anisette flow and its

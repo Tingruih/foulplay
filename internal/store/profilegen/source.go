@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/blacktop/go-macho"
-	"github.com/majd/ipatool/v2/internal/sap/assets"
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 )
 
 const amsImage = "/System/Library/PrivateFrameworks/AppleMediaServices.framework/Versions/A/AppleMediaServices"

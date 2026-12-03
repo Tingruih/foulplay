@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
-	"github.com/majd/ipatool/v2/internal/sap/machine"
-	"github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/sap/machine"
+	"github.com/Tingruih/foulplay/pkg/http"
 )
 
 const entDownloadPath = "/WebObjects/DownloadDispatch.woa/wa/ent/download"

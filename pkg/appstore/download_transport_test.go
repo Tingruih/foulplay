@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	apphttp "github.com/majd/ipatool/v2/pkg/http"
+	apphttp "github.com/Tingruih/foulplay/pkg/http"
 )
 
 // File/download fixtures use local HTTP servers. Store API calls in these tests

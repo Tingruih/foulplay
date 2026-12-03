@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
-	"github.com/majd/ipatool/v2/internal/sap/machine"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/sap/machine"
 )
 
 type Signer struct {

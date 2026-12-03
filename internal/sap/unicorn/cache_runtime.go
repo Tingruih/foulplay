@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/majd/ipatool/v2/internal/fphome"
+	"github.com/Tingruih/foulplay/internal/fphome"
 )
 
 var artifactHTTPClient = &http.Client{Timeout: 2 * time.Minute}

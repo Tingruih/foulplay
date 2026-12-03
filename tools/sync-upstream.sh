@@ -3,14 +3,32 @@
 # or losing foulplay's own changes.
 #
 #   tools/sync-upstream.sh [--no-fetch] [<upstream-ref>]
-#       Merge <upstream-ref> (default upstream/main) with --no-commit, then run
-#       every check below. It never commits; undo with `git merge --abort`.
+#       Rewrite upstream into the upstream-rewritten branch, then merge that
+#       into the current branch with --no-commit, and run every check below.
+#       It never commits; undo with `git merge --abort`.
+#
+#   tools/sync-upstream.sh --setup [--no-fetch] [<upstream-ref>]
+#       One-time initialisation: creates upstream-rewritten at the current
+#       upstream ref and records it as already merged into main with
+#       `git merge -s ours`.  Run this once after forking, before the first
+#       regular sync.
 #
 #   tools/sync-upstream.sh --check [--accept <file>]...
 #       Re-run the checks, e.g. after resolving conflicts. Outside a merge only
 #       the rules run (no Go, no upstream remote needed); CI uses this.
 #
-# What it guarantees:
+# How import-path conflicts are avoided
+#   foulplay uses a different Go module path (github.com/Tingruih/foulplay)
+#   than upstream (github.com/majd/ipatool/v2).  Instead of merging
+#   upstream/main directly, the script first rewrites every upstream commit
+#   onto a local branch called upstream-rewritten: it replaces the module
+#   path, deletes files that always conflict (README, resources, .github/
+#   workflows, removed features), and renames LICENSE → LICENSE-ipatool.
+#   Because the merge base already has the new module path, git sees only real
+#   semantic differences during the merge and never produces spurious import
+#   conflicts.
+#
+# What the merge guarantees:
 #   Removed code stays removed
 #     - every file foulplay deleted (exists at the merge base, not in HEAD) is
 #       deleted again if upstream touched it, and so is any file upstream
@@ -76,6 +94,27 @@ DROP_PATTERNS=(
 	'resources/ios-entitlements.plist'
 )
 
+# Files deleted from upstream-rewritten so they never reach main as conflicts.
+# - README.md and resources/: foulplay has its own versions.
+# - .github/FUNDING.yml: foulplay dropped it.
+# - .github/workflows/: foulplay's workflows are completely different; they are
+#   never merged from upstream. Owned entirely by foulplay.
+# Bash globs (same semantics as DROP_PATTERNS, * spans /).
+REWRITE_DELETE=(
+	'README.md'
+	'resources/demo.gif'
+	'resources/settings-2fa.png'
+	'.github/FUNDING.yml'
+	'.github/workflows'
+)
+
+# Module path rewrite applied to every upstream-rewritten commit.
+OLD_MODULE='github.com/majd/ipatool/v2'
+NEW_MODULE='github.com/Tingruih/foulplay'
+
+# Local branch that holds the rewritten upstream history.
+REWRITTEN_BRANCH='upstream-rewritten'
+
 #   forbid     <ERE> <message> <pathspec>...   fail if any tracked file matches
 #   require    <file> <fixed string> <message> fail if <file> lacks the string
 #   require_re <file> <ERE> <message>          same, with a regular expression
@@ -101,8 +140,12 @@ rules() {
 	forbid 'HOMEDRIVE|HOMEPATH' \
 		"Windows home-directory handling is back. foulplay uses \$HOME only." \
 		'pkg/util/machine/*.go' ':(exclude)*_test.go'
+	# .github/workflows/ is owned entirely by foulplay (deleted from
+	# upstream-rewritten), so no upstream CI conflict ever reaches main.
+	# The check below guards against windows/ios accidentally re-entering our
+	# own workflow files.
 	forbid '[Ww]indows|build-ios|ios-arm64' \
-		"CI builds Windows or the iOS CLI again. Remove those jobs/steps." \
+		"foulplay's own CI builds Windows or the iOS CLI. Remove those jobs/steps from .github/workflows/." \
 		'.github/workflows/*'
 
 	# --- everything persisted lives in ~/.foulplay -------------------------------
@@ -186,10 +229,93 @@ die() { # <exit code> <message> [detail line]...
 usage() {
 	cat >&2 <<-'EOF'
 		usage: tools/sync-upstream.sh [--no-fetch] [<upstream-ref>]
+		       tools/sync-upstream.sh --setup [--no-fetch] [<upstream-ref>]
 		       tools/sync-upstream.sh --check [--accept <file>]...
 		See the comment at the top of tools/sync-upstream.sh for details.
 	EOF
 	exit 1
+}
+
+# rewrite_upstream <upstream-commit>
+#   Builds (or rebuilds) the upstream-rewritten branch to incorporate
+#   <upstream-commit>.  The resulting commit has the same tree as upstream
+#   but with module paths rewritten, conflicting files deleted, and
+#   LICENSE renamed to LICENSE-ipatool.
+#   Parents: [previous upstream-rewritten HEAD (if any), <upstream-commit>].
+#   Prints the new commit hash on stdout.
+rewrite_upstream() {
+	local upstream_commit="$1"
+	local tmpwt
+	tmpwt=$(mktemp -d)
+
+	# Isolate the work in a detached worktree so the main checkout is untouched.
+	git worktree add --detach --quiet "$tmpwt" "$upstream_commit"
+
+	(
+		cd "$tmpwt"
+
+		# 1. Delete files that always conflict with foulplay's own versions.
+		local d
+		for d in "${REWRITE_DELETE[@]}"; do
+			git rm -qrf --ignore-unmatch -- "$d" 2>/dev/null || true
+		done
+
+		# 2. Drop removed features (same list as the merge-time DROP_PATTERNS).
+		local p f tracked
+		tracked=$(git ls-files)
+		for p in "${DROP_PATTERNS[@]}"; do
+			while IFS= read -r f; do
+				# shellcheck disable=SC2053
+				if [[ $f == $p ]]; then
+					git rm -qf --ignore-unmatch -- "$f" 2>/dev/null || true
+				fi
+			done <<<"$tracked"
+		done
+
+		# 3. LICENSE → LICENSE-ipatool (upstream's MIT; foulplay's GPLv3 is ours).
+		if git ls-files --error-unmatch -- LICENSE >/dev/null 2>&1 &&
+			! git ls-files --error-unmatch -- LICENSE-ipatool >/dev/null 2>&1; then
+			git mv LICENSE LICENSE-ipatool
+		fi
+
+		# 4. Rewrite the Go module path everywhere.
+		if [ -f go.mod ]; then
+			perl -pi -e "s|\Q$OLD_MODULE\E|$NEW_MODULE|g" go.mod
+		fi
+		while IFS= read -r f; do
+			[ -f "$f" ] && perl -pi -e "s|\Q$OLD_MODULE\E|$NEW_MODULE|g" "$f"
+		done < <(git ls-files -- '*.go')
+
+		# 5. gofmt: import-block order may change after the path rewrite.
+		command -v gofmt >/dev/null 2>&1 &&
+			while IFS= read -r f; do
+				[ -f "$f" ] && gofmt -w "$f"
+			done < <(git ls-files -- '*.go')
+
+		git add -A
+	)
+
+	local tree
+	tree=$(cd "$tmpwt" && git write-tree)
+
+	local upstream_short parents new_commit msg
+	upstream_short=$(git rev-parse --short "$upstream_commit")
+	msg="rewrite: upstream $upstream_short → $NEW_MODULE"
+
+	if git rev-parse --verify -q "$REWRITTEN_BRANCH" >/dev/null 2>&1; then
+		# shellcheck disable=SC2046  # word-split intentional for -p args
+		new_commit=$(git commit-tree "$tree" \
+			-p "$(git rev-parse "$REWRITTEN_BRANCH")" \
+			-p "$upstream_commit" \
+			-m "$msg")
+	else
+		new_commit=$(git commit-tree "$tree" -p "$upstream_commit" -m "$msg")
+	fi
+
+	git branch -f "$REWRITTEN_BRANCH" "$new_commit"
+	git worktree remove --force "$tmpwt" 2>/dev/null || true
+	rm -rf "$tmpwt" 2>/dev/null || true
+	printf '%s\n' "$new_commit"
 }
 
 section() { printf '\n==> %s\n' "$1"; }
@@ -237,6 +363,7 @@ accepted=()
 while [ $# -gt 0 ]; do
 	case $1 in
 	--check) mode=check ;;
+	--setup) mode=setup ;;
 	--no-fetch) fetch=0 ;;
 	--accept)
 		if [ $# -lt 2 ] || [ -z "$2" ]; then die 1 "--accept needs a file path (relative to the repository root)"; fi
@@ -257,6 +384,10 @@ done
 if [ "$mode" = check ]; then
 	if [ $fetch = 0 ] || [ $ref_given = 1 ]; then
 		die 1 "--check takes no ref and no --no-fetch: during a merge it checks the ref being merged (MERGE_HEAD)."
+	fi
+elif [ "$mode" = setup ]; then
+	if [ ${#accepted[@]} -gt 0 ]; then
+		die 1 "--accept is only valid with --check."
 	fi
 elif [ ${#accepted[@]} -gt 0 ]; then
 	die 1 "--accept is only valid with --check: review the merge result first, then accept files."
@@ -692,7 +823,7 @@ if [ "$mode" = check ]; then
 	finish 0
 fi
 
-# --- merge: preconditions -----------------------------------------------------------
+# --- shared preconditions (merge and setup) ---------------------------------------
 
 git_dir=$(git rev-parse --git-dir)
 if [ -e "$merge_head_path" ]; then
@@ -715,8 +846,6 @@ if [ -n "$untracked" ]; then
 	echo "warning: untracked files are present; Go checks will see any .go files among them:"
 	printf '%s\n' "$untracked" | sed 's/^/  /'
 fi
-command -v go >/dev/null 2>&1 ||
-	die 1 "go is not installed or not on PATH; it is needed for the post-merge build and test checks."
 
 if [ $fetch = 1 ]; then
 	if ! git remote get-url upstream >/dev/null 2>&1; then
@@ -734,27 +863,82 @@ fi
 git rev-parse --verify -q "$ref^{commit}" >/dev/null ||
 	die 1 "'$ref' is not a commit. Use a fetched branch or tag such as upstream/main or v2.9.0 (see 'git branch -r' and 'git tag -l')."
 
-if ! git merge-base HEAD "$ref" >/dev/null 2>&1; then
+upstream_commit=$(git rev-parse "$ref^{commit}")
+
+# --- --setup ----------------------------------------------------------------------
+# One-time initialisation: creates upstream-rewritten at the current upstream
+# ref and records it as already merged into main with `git merge -s ours`.
+
+if [ "$mode" = setup ]; then
+	if git rev-parse --verify -q "$REWRITTEN_BRANCH" >/dev/null 2>&1; then
+		die 1 "$REWRITTEN_BRANCH already exists." \
+			"Delete it first if you want to redo setup: git branch -D $REWRITTEN_BRANCH"
+	fi
+	# Check that we share history with upstream (expected: fork point is 3b02b4c).
+	git merge-base HEAD "$upstream_commit" >/dev/null 2>&1 ||
+		die 1 "HEAD and '$ref' share no history; cannot set up rewritten branch." \
+			"Make sure this checkout was forked from upstream (the fork point is 3b02b4c)."
+
+	section "rewriting upstream (initial)"
+	printf '  upstream commit: %s\n' "$(git rev-parse --short "$upstream_commit")"
+	rewritten=$(rewrite_upstream "$upstream_commit")
+	printf '  upstream-rewritten: %s\n' "$(git rev-parse --short "$rewritten")"
+
+	section "recording upstream-rewritten as already merged (git merge -s ours)"
+	git merge -s ours --no-edit "$REWRITTEN_BRANCH"
+	echo "  done."
+
+	echo
+	echo "Setup complete."
+	echo "  $REWRITTEN_BRANCH is at $(git rev-parse --short "$REWRITTEN_BRANCH")."
+	echo "  Future syncs: tools/sync-upstream.sh"
+	exit 0
+fi
+
+# --- merge: preconditions ---------------------------------------------------------
+
+command -v go >/dev/null 2>&1 ||
+	die 1 "go is not installed or not on PATH; it is needed for the post-merge build and test checks."
+
+if ! git rev-parse --verify -q "$REWRITTEN_BRANCH" >/dev/null 2>&1; then
+	die 1 "$REWRITTEN_BRANCH branch does not exist." \
+		"Run the one-time setup first: tools/sync-upstream.sh --setup"
+fi
+
+if ! git merge-base HEAD "$upstream_commit" >/dev/null 2>&1; then
 	die 1 "HEAD and '$ref' share no history, so git cannot merge them." \
 		"foulplay was rebased onto upstream once (its first upstream commit is 3b02b4c). If the history" \
 		"was re-imported from a snapshot, find the upstream commit with the same tree as the snapshot's" \
 		"root commit and run: git rebase --onto <that-upstream-commit> <snapshot-root> $branch"
 fi
 
-if git merge-base --is-ancestor "$ref" HEAD; then
+# Already up to date if upstream-rewritten already incorporates upstream_commit
+# AND that is already an ancestor of HEAD.
+if git merge-base --is-ancestor "$upstream_commit" "$REWRITTEN_BRANCH" &&
+	git merge-base --is-ancestor "$REWRITTEN_BRANCH" HEAD; then
 	echo "already up to date with $ref ($(git rev-parse --short "$ref"))."
 	run_rules
 	finish 0
 fi
+
+# --- rewrite upstream → upstream-rewritten ----------------------------------------
+
+section "rewriting upstream"
+printf '  upstream commit: %s\n' "$(git rev-parse --short "$upstream_commit")"
+rewritten=$(rewrite_upstream "$upstream_commit")
+printf '  upstream-rewritten: %s → %s\n' \
+	"$(git rev-parse --short "$REWRITTEN_BRANCH~1" 2>/dev/null || echo '(new)')" \
+	"$(git rev-parse --short "$rewritten")"
 
 # --- merge ------------------------------------------------------------------------
 
 git config rerere.enabled true
 git config rerere.autoupdate false
 
-echo "merging $ref ($(git rev-parse --short "$ref")) into $branch; merge base $(git rev-parse --short "$(git merge-base HEAD "$ref")")"
+echo
+echo "merging $REWRITTEN_BRANCH ($(git rev-parse --short "$REWRITTEN_BRANCH")) into $branch; merge base $(git rev-parse --short "$(git merge-base HEAD "$REWRITTEN_BRANCH")")"
 # Non-zero is normal when there are conflicts; success is judged by MERGE_HEAD.
-if merge_output=$(git merge --no-ff --no-commit "$ref" 2>&1); then merge_status=0; else merge_status=$?; fi
+if merge_output=$(git merge --no-ff --no-commit "$REWRITTEN_BRANCH" 2>&1); then merge_status=0; else merge_status=$?; fi
 printf '%s\n' "$merge_output" | sed 's/^/  /'
 if [ ! -e "$merge_head_path" ]; then
 	die 5 "git merge did not start (exit $merge_status); the repository is unchanged. See git's message above." \

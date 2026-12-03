@@ -1,4 +1,4 @@
-module github.com/majd/ipatool/v2
+module github.com/Tingruih/foulplay
 
 go 1.26.5
 

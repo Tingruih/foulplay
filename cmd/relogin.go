@@ -3,7 +3,7 @@ package cmd
 import (
 	"errors"
 
-	"github.com/majd/ipatool/v2/pkg/appstore"
+	"github.com/Tingruih/foulplay/pkg/appstore"
 )
 
 // errSessionExpired is returned when the saved App Store session expired.

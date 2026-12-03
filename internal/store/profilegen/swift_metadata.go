@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/majd/ipatool/v2/internal/sap/unicorn"
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	"github.com/Tingruih/foulplay/internal/sap/unicorn"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 )
 
 func (v *bootstrapVM) swiftMetadata(req *swiftRequests) (*profileformat.Profile, error) {

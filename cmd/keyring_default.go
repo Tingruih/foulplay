@@ -2,7 +2,7 @@ package cmd
 
 import (
 	"github.com/byteness/keyring"
-	"github.com/majd/ipatool/v2/pkg/keychain"
+	"github.com/Tingruih/foulplay/pkg/keychain"
 )
 
 func openKeyring(config keyring.Config) (keychain.Keyring, error) {

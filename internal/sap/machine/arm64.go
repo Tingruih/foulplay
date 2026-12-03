@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/majd/ipatool/v2/internal/sap/unicorn"
+	"github.com/Tingruih/foulplay/internal/sap/unicorn"
 )
 
 const (

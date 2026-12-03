@@ -9,9 +9,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 
-	"github.com/majd/ipatool/v2/internal/sap/unicorn"
+	"github.com/Tingruih/foulplay/internal/sap/unicorn"
 	"golang.org/x/text/unicode/norm"
 )
 

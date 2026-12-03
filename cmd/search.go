@@ -1,7 +1,7 @@
 package cmd
 
 import (
-	"github.com/majd/ipatool/v2/pkg/appstore"
+	"github.com/Tingruih/foulplay/pkg/appstore"
 	"github.com/spf13/cobra"
 )
 

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/pkg/http"
 )
 
 // Only a catalog 404 confirms absence; empty or malformed metadata is an error.

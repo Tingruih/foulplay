@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/pkg/http"
 )
 
 const (

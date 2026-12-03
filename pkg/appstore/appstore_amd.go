@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/majd/ipatool/v2/internal/storeauth"
+	"github.com/Tingruih/foulplay/internal/storeauth"
 )
 
 func (t *appstore) storeAMDProof(ctx context.Context, endpoint string, hardwareID []byte) (map[string]string, error) {

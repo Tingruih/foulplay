@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
 )
 
 const (

@@ -7,7 +7,7 @@ import (
 	"io"
 	"sync"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
 )
 
 const (

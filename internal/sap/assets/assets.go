@@ -13,8 +13,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/majd/ipatool/v2/internal/fphome"
-	"github.com/majd/ipatool/v2/internal/sap/machimage"
+	"github.com/Tingruih/foulplay/internal/fphome"
+	"github.com/Tingruih/foulplay/internal/sap/machimage"
 )
 
 const (

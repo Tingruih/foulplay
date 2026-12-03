@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/majd/ipatool/v2/internal/sap"
-	"github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/internal/sap"
+	"github.com/Tingruih/foulplay/pkg/http"
 )
 
 type SAPConfig struct {

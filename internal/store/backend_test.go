@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/majd/ipatool/v2/internal/store/emulator"
-	apphttp "github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/internal/store/emulator"
+	apphttp "github.com/Tingruih/foulplay/pkg/http"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
