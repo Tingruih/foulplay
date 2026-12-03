@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-const macBackupSuffix = ".ipatool-backup"
+const macBackupSuffix = ".foulplay-backup"
 
 func (t *appstore) publishMacPackage(stagedPath, destination string) error {
 	backupPath, err := t.backupMacFile(destination)

@@ -24,8 +24,8 @@ func rootCmd() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:           "ipatool",
-		Short:         "A cli tool for interacting with Apple's ipa files",
+		Use:           "foulplay",
+		Short:         "Download App Store apps and decrypt FairPlay offline",
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		Version:       version,

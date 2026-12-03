@@ -32,7 +32,7 @@ func (e *parallelDownloadError) Unwrap() error {
 }
 
 func downloadPartsPath(destination string) string {
-	return destination + ".ipatool-parts"
+	return destination + ".foulplay-parts"
 }
 
 func downloadValidator(response *http.Response) string {

@@ -23,7 +23,7 @@ jobs:
         with:
           go-version: "1.26.5"
           cache: true
-      - run: go build -o ipatool-linux-$GOARCH
+      - run: go build -o foulplay-linux-$GOARCH
         env:
           GOARCH: ${{ matrix.arch }}
   build_macos:
@@ -39,7 +39,7 @@ jobs:
         with:
           go-version: "1.26.5"
           cache: true
-      - run: go build -o ipatool-$GOOS-$GOARCH
+      - run: go build -o foulplay-$GOOS-$GOARCH
         env:
           GOOS: darwin
           GOARCH: ${{ matrix.arch }}

@@ -1,97 +1,65 @@
-<p align="center">
-  <a href="https://GitHub.com/majd/ipatool/releases/"><img src="https://img.shields.io/github/release/majd/ipatool.svg?label=Release" alt="Release"></a>
-  <a href="https://github.com/majd/ipatool/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License"></a>
-  <a href="https://github.com/sponsors/majd"><img src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-pink.svg" alt="Sponsor"></a>
-</p>
+# foulplay
 
-<p align="center">
-  <code>ipatool</code> is a command line tool that allows you to search for iOS, iPadOS, tvOS, watchOS, visionOS, and macOS apps on the <a href="https://apps.apple.com">App Store</a>, and download <code>.ipa</code> or macOS <code>.pkg</code> app packages.
-</p>
+`foulplay` is a command line tool for macOS and Linux that searches the App Store,
+downloads `.ipa` packages, and (in upcoming releases) decrypts FairPlay-protected
+apps offline using a credential extracted once from a jailbroken device.
 
-<p align="center">
-  <img src="./resources/demo.gif" alt="Demo">
-</p>
+It is a fork of [ipatool](https://github.com/majd/ipatool).
 
 ## Requirements
 
-- A supported operating system (macOS, Linux, Windows or iOS).
+- macOS or Linux (arm64 or amd64).
 - An Apple Account already configured to use the App Store.
 
 ## Installation
 
-### Linux and Windows
-
-You can grab the latest version of `ipatool` from [GitHub releases](https://github.com/majd/ipatool/releases).
-
-### macOS
-
-You can install `ipatool` using [Homebrew](https://brew.sh).
-
-```shell
-$ brew install ipatool
-```
+Download a binary for your platform from the GitHub releases of this repository.
 
 ## Usage
 
-To get started, run the following command.
-
 ```text
-$ ipatool --help
-A cli tool for interacting with Apple's ipa files
+$ foulplay --help
+Download App Store apps and decrypt FairPlay offline
 
 Usage:
-  ipatool [command]
+  foulplay [command]
 
 Available Commands:
-  auth                 Authenticate with the App Store
-  completion           Generate the autocompletion script for the specified shell
-  download             Download iOS, iPadOS, tvOS, watchOS, visionOS, and macOS app packages from the App Store
-  get-version-metadata Retrieves the metadata for a specific version of an app
-  help                 Help about any command
-  list-purchases       List apps owned by the authenticated App Store account
-  list-versions        List the available versions of an App Store app
-  mcp                  Serve App Store tools over MCP using stdio
-  purchase             Obtain a license for the app from the App Store
-  search               Search for iOS, iPadOS, tvOS, watchOS, visionOS, and macOS apps available on the App Store
+  auth          Authenticate with the App Store
+  completion    Generate the autocompletion script for the specified shell
+  download      Download iOS, iPadOS, tvOS, watchOS, visionOS, and macOS app packages from the App Store
+  help          Help about any command
+  list-versions List the available versions of an App Store app
+  purchase      Obtain a license for the app from the App Store
+  search        Search for iOS, iPadOS, tvOS, watchOS, visionOS, and macOS apps available on the App Store
 
 Flags:
       --format format                sets output format for command; can be 'text', 'json' (default text)
-  -h, --help                         help for ipatool
+  -h, --help                         help for foulplay
       --keychain-passphrase string   passphrase for unlocking keychain
       --non-interactive              run in non-interactive session
       --verbose                      enables verbose logs
-  -v, --version                      version for ipatool
+  -v, --version                      version for foulplay
 
-Use "ipatool [command] --help" for more information about a command.
+Use "foulplay [command] --help" for more information about a command.
 ```
 
-**Note:** the tool runs in interactive mode by default. Use the `--non-interactive` flag
-if running in an automated environment.
+The tool runs in interactive mode by default. Use `--non-interactive` in automated environments.
 
-### MCP tools
-
-Run `ipatool auth login` in a terminal, then configure your MCP client to launch the stdio server:
-
-```json
-{
-  "mcpServers": {
-    "ipatool": {
-      "command": "ipatool",
-      "args": ["mcp"]
-    }
-  }
-}
-```
+All files foulplay persists live under `~/.foulplay/`. Secrets (account token, FairPlay
+credentials) are stored in the system keychain when one is available (macOS Keychain,
+Linux Secret Service), otherwise in an encrypted file under `~/.foulplay/state/`.
+The Apple Account password is never stored.
 
 ## Compiling
 
-The tool can be compiled using the Go toolchain.
-
 ```shell
-$ go build -o ipatool
+$ go build -o foulplay
 ```
 
-Unit tests can be executed with the following commands.
+macOS builds need `CGO_ENABLED=1` for the Keychain backend.
+
+Unit tests:
 
 ```shell
 $ go generate ./...
@@ -100,4 +68,7 @@ $ go test -v ./...
 
 ## License
 
-ipatool is released under the [MIT license](https://github.com/majd/ipatool/blob/main/LICENSE).
+foulplay as a whole is released under the GNU General Public License v3.0 (see `LICENSE`).
+
+It contains code from ipatool, Copyright (c) 2021 Majd Alfhaily, used under the MIT license;
+that license text is preserved in `LICENSE-ipatool`.

@@ -119,7 +119,7 @@ var _ = Describe("AppStore (Download)", func() {
 			mockKeychain.EXPECT().Get(anisetteKeychainKey).Return(state, nil)
 
 			_, err := as.Download(DownloadInput{App: App{ID: 1641486558}})
-			Expect(err).To(MatchError("failed to send http request: generate Store AMD proof: store AMD state is not provisioned; run 'ipatool auth login' to authenticate"))
+			Expect(err).To(MatchError("failed to send http request: generate Store AMD proof: store AMD state is not provisioned; run 'foulplay auth login' to authenticate"))
 		},
 		Entry("missing state", nil),
 		Entry("persisted identity without provisioning", []byte(`{"Identifier":"AAECAwQFBgcICQoLDA0ODw=="}`)),

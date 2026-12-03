@@ -125,7 +125,7 @@ func downloadArtifact(ctx context.Context, directory string, selected artifact, 
 		return "", fmt.Errorf("create Unicorn download request: %w", err)
 	}
 
-	request.Header.Set("User-Agent", "ipatool Unicorn runtime downloader")
+	request.Header.Set("User-Agent", "foulplay Unicorn runtime downloader")
 
 	response, err := client.Do(request)
 	if err != nil {

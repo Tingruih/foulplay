@@ -52,7 +52,7 @@ func resolveRemoteImage(ctx context.Context) (Bundle, error) {
 		return Bundle{}, err
 	}
 
-	workspace, err := os.MkdirTemp("", "ipatool-macos-27-*")
+	workspace, err := os.MkdirTemp("", "foulplay-macos-27-*")
 	if err != nil {
 		return Bundle{}, fmt.Errorf("create macOS image workspace: %w", err)
 	}

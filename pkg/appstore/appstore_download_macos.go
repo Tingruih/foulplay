@@ -15,8 +15,8 @@ import (
 const (
 	macDPInfoSuffix         = ".dpInfo"
 	macHWInfoSuffix         = ".hwInfo"
-	macEncryptedStageSuffix = ".ipatool-encrypted"
-	macDecryptedStageSuffix = ".ipatool-decrypted"
+	macEncryptedStageSuffix = ".foulplay-encrypted"
+	macDecryptedStageSuffix = ".foulplay-decrypted"
 )
 
 type macPackageDecrypter interface {
