@@ -15,10 +15,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
-	"github.com/majd/ipatool/v2/internal/store/emulator"
-	"github.com/majd/ipatool/v2/internal/store/profile"
-	apphttp "github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/store/emulator"
+	"github.com/Tingruih/foulplay/internal/store/profile"
+	apphttp "github.com/Tingruih/foulplay/pkg/http"
 )
 
 type Backend struct {

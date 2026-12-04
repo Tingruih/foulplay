@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
-	"github.com/majd/ipatool/v2/internal/store/profile"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/store/profile"
 )
 
 // Prepare loads the compiled profile and caches the required Apple runtime assets.

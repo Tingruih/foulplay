@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/majd/ipatool/v2/internal/storeauth"
+	"github.com/Tingruih/foulplay/internal/storeauth"
 )
 
 const anisetteKeychainKey = "anisette-v4"

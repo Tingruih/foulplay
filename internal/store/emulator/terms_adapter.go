@@ -1,6 +1,6 @@
 package emulator
 
-import "github.com/majd/ipatool/v2/internal/store/terms"
+import "github.com/Tingruih/foulplay/internal/store/terms"
 
 // The caller handles account terms over the Store API. Reject only presentation
 // of that page, allowing Execute to return the original finance response instead

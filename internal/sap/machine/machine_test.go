@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
-	"github.com/majd/ipatool/v2/internal/sap/unicorn"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/sap/unicorn"
 )
 
 func TestOpenHonorsCanceledContext(t *testing.T) {

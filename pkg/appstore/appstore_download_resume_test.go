@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/majd/ipatool/v2/pkg/util/operatingsystem"
+	"github.com/Tingruih/foulplay/pkg/util/operatingsystem"
 	"github.com/schollz/progressbar/v3"
 )
 

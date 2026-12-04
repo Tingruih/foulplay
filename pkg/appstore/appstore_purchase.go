@@ -6,8 +6,8 @@ import (
 	gohttp "net/http"
 	"strings"
 
-	"github.com/majd/ipatool/v2/internal/store/terms"
-	"github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/internal/store/terms"
+	"github.com/Tingruih/foulplay/pkg/http"
 )
 
 var (

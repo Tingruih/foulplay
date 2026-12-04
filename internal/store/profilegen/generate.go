@@ -5,8 +5,8 @@ import (
 	"crypto/sha256"
 	"fmt"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 )
 
 // Result contains a self-contained metadata profile and its reconstructed pages.

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/pkg/http"
 )
 
 var ErrAppNotFound = errors.New("app not found")

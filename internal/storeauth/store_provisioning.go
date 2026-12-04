@@ -11,8 +11,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
-	"github.com/majd/ipatool/v2/internal/sap/machine"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/sap/machine"
 	"howett.net/plist"
 )
 

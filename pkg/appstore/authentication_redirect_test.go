@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	apphttp "github.com/majd/ipatool/v2/pkg/http"
-	"github.com/majd/ipatool/v2/pkg/keychain"
+	apphttp "github.com/Tingruih/foulplay/pkg/http"
+	"github.com/Tingruih/foulplay/pkg/keychain"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"

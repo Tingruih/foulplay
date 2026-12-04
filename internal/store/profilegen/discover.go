@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 )
 
 type typeRequest struct{ Address, Length uint64 }

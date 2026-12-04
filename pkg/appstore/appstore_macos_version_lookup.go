@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/pkg/http"
 )
 
 func (t *appstore) lookupLatestMacOSExternalVersionID(acc Account, app App) (string, error) {

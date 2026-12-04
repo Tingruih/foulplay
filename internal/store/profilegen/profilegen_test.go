@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/majd/ipatool/v2/internal/sap/unicorn"
+	"github.com/Tingruih/foulplay/internal/sap/unicorn"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"

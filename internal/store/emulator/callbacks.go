@@ -1,6 +1,6 @@
 package emulator
 
-import "github.com/majd/ipatool/v2/internal/sap/unicorn"
+import "github.com/Tingruih/foulplay/internal/sap/unicorn"
 
 func (r *Runtime) callback(block uint64, args []uint64, after func()) {
 	r.callbackFunction(r.read64(block+16), append([]uint64{block}, args...), after)

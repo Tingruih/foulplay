@@ -17,7 +17,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
-	"github.com/majd/ipatool/v2/internal/sap/unicorn"
+	"github.com/Tingruih/foulplay/internal/sap/unicorn"
 )
 
 func (r *Runtime) symbol(name string) {

@@ -1,7 +1,7 @@
 package appstore
 
 import (
-	"github.com/majd/ipatool/v2/pkg/http"
+	"github.com/Tingruih/foulplay/pkg/http"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

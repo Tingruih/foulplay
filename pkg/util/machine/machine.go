@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/majd/ipatool/v2/pkg/util/operatingsystem"
+	"github.com/Tingruih/foulplay/pkg/util/operatingsystem"
 	"golang.org/x/term"
 )
 

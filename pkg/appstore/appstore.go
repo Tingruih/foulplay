@@ -5,13 +5,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/majd/ipatool/v2/internal/store"
-	"github.com/majd/ipatool/v2/internal/storeauth"
+	"github.com/Tingruih/foulplay/internal/store"
+	"github.com/Tingruih/foulplay/internal/storeauth"
 
-	"github.com/majd/ipatool/v2/pkg/http"
-	"github.com/majd/ipatool/v2/pkg/keychain"
-	"github.com/majd/ipatool/v2/pkg/util/machine"
-	"github.com/majd/ipatool/v2/pkg/util/operatingsystem"
+	"github.com/Tingruih/foulplay/pkg/http"
+	"github.com/Tingruih/foulplay/pkg/keychain"
+	"github.com/Tingruih/foulplay/pkg/util/machine"
+	"github.com/Tingruih/foulplay/pkg/util/operatingsystem"
 )
 
 type AppStore interface {

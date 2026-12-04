@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/binary"
 
-	"github.com/majd/ipatool/v2/internal/sap/unicorn"
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	"github.com/Tingruih/foulplay/internal/sap/unicorn"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

@@ -11,8 +11,8 @@ import (
 	"os/signal"
 	"path/filepath"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
-	"github.com/majd/ipatool/v2/internal/store/profilegen"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/store/profilegen"
 )
 
 func main() {

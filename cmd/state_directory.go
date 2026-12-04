@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/majd/ipatool/v2/pkg/util/operatingsystem"
+	"github.com/Tingruih/foulplay/pkg/util/operatingsystem"
 )
 
 // prepareStateDirectory resolves and migrates session storage before it is opened.

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Tingruih/foulplay/pkg/appstore"
 	"github.com/avast/retry-go"
-	"github.com/majd/ipatool/v2/pkg/appstore"
 	"github.com/spf13/cobra"
 )
 

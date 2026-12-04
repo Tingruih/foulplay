@@ -10,9 +10,9 @@ import (
 
 	"strconv"
 
-	"github.com/majd/ipatool/v2/internal/sap/machimage"
-	"github.com/majd/ipatool/v2/internal/sap/unicorn"
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	"github.com/Tingruih/foulplay/internal/sap/machimage"
+	"github.com/Tingruih/foulplay/internal/sap/unicorn"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 )
 
 const bootHeap = uint64(0x30000000000)

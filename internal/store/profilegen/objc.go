@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 )
 
 func (s *source) objcClass(address uint64) *profileformat.Class {

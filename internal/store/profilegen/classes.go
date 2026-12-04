@@ -3,7 +3,7 @@ package profilegen
 import (
 	"sort"
 
-	profileformat "github.com/majd/ipatool/v2/internal/store/profile/format"
+	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
 )
 
 // reachableClasses retains Store implementations, referenced class identities,

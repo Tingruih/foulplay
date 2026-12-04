@@ -5,7 +5,7 @@ import (
 	"errors"
 	"reflect"
 
-	"github.com/majd/ipatool/v2/pkg/appstore"
+	"github.com/Tingruih/foulplay/pkg/appstore"
 	"github.com/spf13/cobra"
 	"github.com/thediveo/enumflag/v2"
 )

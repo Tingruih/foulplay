@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/majd/ipatool/v2/internal/sap/assets"
+	"github.com/Tingruih/foulplay/internal/sap/assets"
 )
 
 // GenerateKBSync creates the account and hardware bound FairPlay data required
