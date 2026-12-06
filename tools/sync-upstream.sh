@@ -192,6 +192,10 @@ rules() {
 
 	# --- formatting (CI lint runs gofmt) ------------------------------------------
 	gofmt_clean "Go files are not gofmt-formatted, often import order after the module-path rewrite. Run 'gofmt -w' on the files listed."
+
+	# --- foulplay commands registered in upstream's cmd/root.go -------------------
+	require cmd/root.go 'cmd.AddCommand(decryptCmd())' \
+		"the decrypt command is no longer registered (cmd/root.go was overwritten). Re-add cmd.AddCommand(decryptCmd()) in rootCmd()."
 }
 
 # =============================================================================
