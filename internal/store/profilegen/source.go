@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/blacktop/go-macho"
 	"github.com/Tingruih/foulplay/internal/sap/assets"
 	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
+	"github.com/blacktop/go-macho"
 )
 
 const amsImage = "/System/Library/PrivateFrameworks/AppleMediaServices.framework/Versions/A/AppleMediaServices"

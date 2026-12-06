@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/byteness/keyring"
 	"github.com/Tingruih/foulplay/pkg/keychain"
+	"github.com/byteness/keyring"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"

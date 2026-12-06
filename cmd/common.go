@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/byteness/keyring"
-	cookiejar "github.com/juju/persistent-cookiejar"
 	"github.com/Tingruih/foulplay/pkg/appstore"
 	"github.com/Tingruih/foulplay/pkg/http"
 	"github.com/Tingruih/foulplay/pkg/keychain"
@@ -17,6 +15,8 @@ import (
 	"github.com/Tingruih/foulplay/pkg/util"
 	"github.com/Tingruih/foulplay/pkg/util/machine"
 	"github.com/Tingruih/foulplay/pkg/util/operatingsystem"
+	"github.com/byteness/keyring"
+	cookiejar "github.com/juju/persistent-cookiejar"
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 )

@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/byteness/keyring"
 	"github.com/Tingruih/foulplay/pkg/http"
+	"github.com/byteness/keyring"
 )
 
 func purchaseStorefrontCorrection(result purchaseResult, current string) string {

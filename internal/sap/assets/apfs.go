@@ -16,13 +16,13 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Tingruih/foulplay/internal/sap/machimage"
 	"github.com/deploymenttheory/go-macos-pkg/pkg/lzbitmap"
 	"github.com/go-compressions/lzfse"
 	"github.com/majd/go-apfs"
 	"github.com/majd/go-apfs/pkg/disk"
 	"github.com/majd/go-apfs/pkg/disk/dmg"
 	"github.com/majd/go-apfs/types"
-	"github.com/Tingruih/foulplay/internal/sap/machimage"
 )
 
 const (

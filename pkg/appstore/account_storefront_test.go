@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/byteness/keyring"
 	"github.com/Tingruih/foulplay/pkg/http"
 	"github.com/Tingruih/foulplay/pkg/util/machine"
+	"github.com/byteness/keyring"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"

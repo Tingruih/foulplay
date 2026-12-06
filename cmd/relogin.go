@@ -9,7 +9,7 @@ import (
 // errSessionExpired is returned when the saved App Store session expired.
 // foulplay never stores the Apple ID password, so it cannot sign in again on
 // its own; the user has to run `auth login`.
-var errSessionExpired = errors.New("App Store session expired; run `auth login` again")
+var errSessionExpired = errors.New("session expired; run `auth login` to sign in to the App Store again")
 
 // relogin refreshes an expired session. It only succeeds when acc still holds
 // a password in memory (from a login earlier in this process). The returned

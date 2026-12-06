@@ -5,8 +5,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/avast/retry-go"
 	"github.com/Tingruih/foulplay/pkg/appstore"
+	"github.com/avast/retry-go"
 	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/cobra"
 )

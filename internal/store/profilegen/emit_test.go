@@ -10,8 +10,8 @@ import (
 	"go/token"
 	"strconv"
 
-	"github.com/klauspost/compress/zstd"
 	profileformat "github.com/Tingruih/foulplay/internal/store/profile/format"
+	"github.com/klauspost/compress/zstd"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

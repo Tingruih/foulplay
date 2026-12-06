@@ -118,6 +118,7 @@ REWRITTEN_BRANCH='upstream-rewritten'
 #   forbid     <ERE> <message> <pathspec>...   fail if any tracked file matches
 #   require    <file> <fixed string> <message> fail if <file> lacks the string
 #   require_re <file> <ERE> <message>          same, with a regular expression
+#   gofmt_clean <message>                      fail if any tracked .go file is not gofmt-formatted
 rules() {
 	# --- removed commands and APIs --------------------------------------------
 	forbid 'mcpCmd\(|listPurchasesCmd\(|getVersionMetadataCmd\(|Name\(\) == "mcp"' \
@@ -188,6 +189,9 @@ rules() {
 		"purchase no longer refreshes the session through relogin()."
 	require cmd/list_versions.go 'relogin(dependencies.AppStore, acc)' \
 		"list-versions no longer refreshes the session through relogin()."
+
+	# --- formatting (CI lint runs gofmt) ------------------------------------------
+	gofmt_clean "Go files are not gofmt-formatted, often import order after the module-path rewrite. Run 'gofmt -w' on the files listed."
 }
 
 # =============================================================================
@@ -465,6 +469,25 @@ require_impl() { # <grep flag> <file> <pattern> <message>
 }
 require() { require_impl -F "$@"; }
 require_re() { require_impl -E "$@"; }
+
+gofmt_clean() { # <message>
+	local message=$1 f unformatted lines l files=()
+	if ! command -v gofmt >/dev/null 2>&1; then
+		fail "$message" "gofmt is not installed, so formatting could not be checked."
+		return 0
+	fi
+	while IFS= read -r f; do
+		if [ -f "$f" ] && ! is_conflicted "$f"; then files+=("$f"); fi
+	done < <(git ls-files -- '*.go')
+	[ ${#files[@]} -eq 0 ] && return 0
+	# gofmt also exits non-zero on syntax errors; those are listed too.
+	unformatted=$(gofmt -l -- "${files[@]}" 2>&1) || true
+	if [ -n "$unformatted" ]; then
+		lines=()
+		while IFS= read -r l; do lines+=("$l"); done <<<"$unformatted"
+		fail "$message" "rule: gofmt -l must print nothing" "${lines[@]}"
+	fi
+}
 
 check_drop_patterns() {
 	local tracked f found=()
