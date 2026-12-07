@@ -9,7 +9,8 @@ It is a fork of [ipatool](https://github.com/majd/ipatool).
 ## Requirements
 
 - macOS or Linux (arm64 or amd64).
-- An Apple Account already configured to use the App Store.
+- An Apple Account
+- A ios jailbroken device
 
 ## Installation
 
