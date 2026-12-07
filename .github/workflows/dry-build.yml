@@ -6,9 +6,12 @@ on:
       - main
 
 jobs:
+  helpers:
+    uses: ./.github/workflows/retrieve-helpers.yml
   build_linux:
     name: Build for Linux
     runs-on: ${{ matrix.runner }}
+    needs: [helpers]
     strategy:
       fail-fast: false
       matrix:
@@ -19,6 +22,10 @@ jobs:
             runner: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: retrieve-helpers
+          path: internal/fairplay/retrieve/build
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26.5"
@@ -29,12 +36,17 @@ jobs:
   build_macos:
     name: Build for macOS
     runs-on: macos-latest
+    needs: [helpers]
     strategy:
       fail-fast: false
       matrix:
         arch: [arm64, amd64]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: retrieve-helpers
+          path: internal/fairplay/retrieve/build
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26.5"

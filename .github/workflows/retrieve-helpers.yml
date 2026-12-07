@@ -1,0 +1,30 @@
+name: Retrieve Helpers
+
+# Reusable: builds and signs the device-side FairPlay helpers (the inner C layer,
+# internal/fairplay/retrieve "make all") and uploads them as the
+# "retrieve-helpers" artifact. They are build products and are not in the repo,
+# but retrieve/embed.go go:embeds them, so every job that compiles the Go module
+# (build, test, lint) must download this artifact into
+# internal/fairplay/retrieve/build before running Go. Only macOS has the
+# iPhoneOS SDK, so this runs once there and Linux jobs reuse the result.
+on:
+  workflow_call:
+
+jobs:
+  helpers:
+    name: Build retrieve helpers
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ldid
+        run: brew install ldid
+      - name: Build and sign helpers
+        run: make -C internal/fairplay/retrieve all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retrieve-helpers
+          path: |
+            internal/fairplay/retrieve/build/convert.ios
+            internal/fairplay/retrieve/build/inject.dylib
+          if-no-files-found: error
+          retention-days: 7

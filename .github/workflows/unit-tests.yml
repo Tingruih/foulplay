@@ -6,15 +6,22 @@ on:
       - main
 
 jobs:
+  helpers:
+    uses: ./.github/workflows/retrieve-helpers.yml
   run_tests:
     name: Run tests
     runs-on: ${{ matrix.runner }}
+    needs: [helpers]
     strategy:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: retrieve-helpers
+          path: internal/fairplay/retrieve/build
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26.5"
