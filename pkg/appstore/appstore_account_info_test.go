@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Tingruih/foulplay/pkg/keychain"
+	"github.com/byteness/keyring"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
@@ -59,6 +60,21 @@ var _ = Describe("AppStore (AccountInfo)", func() {
 		It("returns wrapped error", func() {
 			_, err := appstore.AccountInfo()
 			Expect(err).To(HaveOccurred())
+		})
+	})
+
+	When("no account is stored", func() {
+		BeforeEach(func() {
+			mockKeychain.EXPECT().
+				Get("account").
+				Return(nil, fmt.Errorf("failed to get item: %w", keyring.ErrKeyNotFound))
+		})
+
+		It("returns a not-signed-in error that still wraps the not-found error", func() {
+			_, err := appstore.AccountInfo()
+			Expect(err).To(MatchError(ErrNotSignedIn))
+			Expect(errors.Is(err, keyring.ErrKeyNotFound)).To(BeTrue())
+			Expect(err.Error()).To(ContainSubstring("run 'foulplay auth login' first"))
 		})
 	})
 
