@@ -1,7 +1,42 @@
+# macOS
 .DS_Store
 .AppleDouble
 .LSOverride
+
+# Editors
 .vscode/
 .idea/
+
+# Generated mocks (go generate)
 **/*_mock.go
+
+# Scratch experiments
 exp/
+
+# Built CLI (make build / go build) and release outputs
+/foulplay
+/bin/
+/dist/
+/foulplay-*.tar.gz
+/foulplay-*.tar.gz.sha256sum
+
+# Signed iOS helpers: the retrieve/ Makefile's build products, read straight
+# from build/ by retrieve/embed.go's go:embed. Build products, not sources, so
+# they stay out of the repo; build the inner C layer first (make all), then the
+# outer Go layer (go build). People who do not build from source download a
+# release binary instead.
+/internal/fairplay/retrieve/build/
+
+# Device- and account-bound captures (keybags, SINFs); keep them local
+/internal/fairplay/retrieve/testdata/
+
+# Downloaded / decrypted apps
+*.ipa
+
+# Go test artifacts
+*.test
+*.out
+coverage.*
+
+/internal/fairplay/retrieve/DESIGN.md
+/internal/fairplay/decrypt/testdata/
