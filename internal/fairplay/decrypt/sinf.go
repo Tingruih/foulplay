@@ -13,12 +13,12 @@ import (
 const CredentialSize = 16
 
 const (
-	atomHeaderSize     = 8
-	privLengthPadded   = 440 // 432-byte record plus an 8-byte zero trailer
-	privLengthUnpadded = 448
-	privTrailerSize    = 8
-	credentialXOR      = '0'
-	arcadeKeyType      = 4
+	atomHeaderSize    = 8
+	privLengthTrailer = 440 // 432-byte record plus an 8-byte zero trailer
+	privLengthPlain   = 448 // 448-byte record, no trailer
+	privTrailerSize   = 8
+	credentialXOR     = '0'
+	arcadeKeyType     = 4
 )
 
 // Credential is the 16-byte account-bound secret that unwraps SINF priv
@@ -130,19 +130,19 @@ func WorkKey(credential Credential, sinf *SINF) ([16]byte, error) {
 	}
 
 	switch len(priv) {
-	case privLengthPadded:
+	case privLengthTrailer:
 		if !bytes.Equal(priv[len(priv)-privTrailerSize:], make([]byte, privTrailerSize)) {
-			return work, malformed("invalid SINF priv-record trailer")
+			return work, malformed("SINF priv-record trailer is not zero")
 		}
 
 		priv = priv[:len(priv)-privTrailerSize]
-	case privLengthUnpadded:
+	case privLengthPlain:
 	default:
-		return work, unsupported("unsupported SINF priv-record length %d", len(priv))
+		return work, unsupported("SINF priv-record length %d (want %d or %d)", len(priv), privLengthTrailer, privLengthPlain)
 	}
 
 	if len(iviv) != aes.BlockSize {
-		return work, malformed("invalid SINF priv-record dimensions")
+		return work, malformed("SINF iviv is %d bytes, want %d", len(iviv), aes.BlockSize)
 	}
 
 	iv := md5.Sum(append(append([]byte{}, name...), iviv...))

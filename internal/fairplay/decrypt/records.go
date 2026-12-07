@@ -13,14 +13,14 @@ const (
 	supfV5HeaderSize    = 12
 	supfMaxArchitecture = 16
 
-	suppV1CountOffset = 24 // after a 20-byte SHA-1 of the code signature
+	suppV1CountOffset = 24 // variant, 3-byte tag, 20-byte SHA-1 (of the code signature for a thin binary)
 	suppV4CountOffset = 4
 )
 
-// knownTags are the format tags (bytes 1..3) seen in real SUPF and SUPP files.
+// knownTags are the format tags (bytes 1..3) of SUPF and variant-4 SUPP files.
 // fairplay-decrypt accepts 507, 510 and 612; the others were added by
-// ipadecrypt after real downloads failed on them. Only 612 has been seen in
-// foulplay's own samples.
+// ipadecrypt after real downloads failed on them. foulplay's own samples have
+// 405 (2016), 510 (tvOS, visionOS) and 612 (current iOS).
 var knownTags = map[string]bool{
 	"319": true, "322": true, "325": true, "328": true, "405": true,
 	"502": true, "507": true, "510": true, "611": true, "612": true,
@@ -44,19 +44,39 @@ func ParseRecordFile(name string, data []byte) (RecordFile, error) {
 	file := RecordFile{data: data, supp: strings.HasSuffix(name, ".supp")}
 
 	if file.supp {
-		if len(data) < suppV4CountOffset+4 || (data[0] != 1 && data[0] != 4) || !knownTags[string(data[1:4])] {
-			return RecordFile{}, unsupported("unsupported SUPP format")
+		if len(data) < suppV4CountOffset+4 {
+			return RecordFile{}, malformed("truncated SUPP header")
 		}
 
-		if data[0] == 1 && len(data) < suppV1CountOffset+4 {
-			return RecordFile{}, malformed("truncated SUPP header")
+		switch data[0] {
+		case 1:
+			// Variant 1 does not need a known tag: Authenticator 2.1.0 (2013)
+			// has bytes 66 98 c6 there, 3.0.1205 (2016) has "405" and current
+			// tvOS/visionOS apps have "510". All share one layout, and
+			// suppRecords bounds-checks the count against the file. The cost:
+			// a future variant-1 file with another layout would decrypt to
+			// garbage, caught only for binaries with pre-encryption hashes.
+			if len(data) < suppV1CountOffset+4 {
+				return RecordFile{}, malformed("truncated SUPP header")
+			}
+		case 4:
+			if !knownTags[string(data[1:4])] {
+				return RecordFile{}, unsupported("unknown SUPP tag %q", data[1:4])
+			}
+		default:
+			return RecordFile{}, unsupported("unknown SUPP variant %d", data[0])
 		}
 
 		return file, nil
 	}
 
-	if len(data) < supfFileHeaderSize || (data[0] != 3 && data[0] != 5) || !knownTags[string(data[1:4])] {
-		return RecordFile{}, unsupported("unsupported SUPF format")
+	switch {
+	case len(data) < supfFileHeaderSize:
+		return RecordFile{}, malformed("truncated SUPF header")
+	case data[0] != 3 && data[0] != 5:
+		return RecordFile{}, unsupported("unknown SUPF version %d", data[0])
+	case !knownTags[string(data[1:4])]:
+		return RecordFile{}, unsupported("unknown SUPF tag %q", data[1:4])
 	}
 
 	return file, nil

@@ -18,10 +18,10 @@ const (
 	csSuperBlobHeaderSize    = 12
 	csBlobIndexSize          = 8
 
-	// CodeDirectory version that added codeLimit64 and preEncryptOffset.
-	csSupportsCodeLimit64 = 0x20300
-	csSupportsPreEncrypt  = 0x20500
-	csDirectoryMinSize    = 96 // through preEncryptOffset
+	// CodeDirectory version that added preEncryptOffset (codeLimit64 came
+	// earlier, in 0x20300).
+	csSupportsPreEncrypt = 0x20500
+	csDirectoryMinSize   = 96 // through preEncryptOffset
 
 	csHashSHA1          = 1
 	csHashSHA256        = 2
@@ -106,7 +106,8 @@ func verifyDirectory(directory, sliceData []byte, slice Slice) (bool, error) {
 	codeSlots := int(binary.BigEndian.Uint32(directory[28:]))
 	codeLimit := uint64(binary.BigEndian.Uint32(directory[32:]))
 
-	if limit64 := binary.BigEndian.Uint64(directory[56:]); version >= csSupportsCodeLimit64 && limit64 != 0 {
+	// Every version with preEncryptOffset also has codeLimit64.
+	if limit64 := binary.BigEndian.Uint64(directory[56:]); limit64 != 0 {
 		codeLimit = limit64
 	}
 

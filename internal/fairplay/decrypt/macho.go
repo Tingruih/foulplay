@@ -81,30 +81,6 @@ func (s Slice) firstPage() int {
 	return (s.Offset + s.CryptOff) / pageSize
 }
 
-// decryptable reports whether FairPlay page decryption is implemented for the
-// slice's CPU type. All three share the same page-key scheme.
-func (s Slice) decryptable() bool {
-	switch s.CPUType {
-	case cpuTypeARM64, cpuTypeARM64_32, cpuTypeARM:
-		return true
-	default:
-		return false
-	}
-}
-
-// checkEncryption validates the encrypted region of an encrypted slice.
-func (s Slice) checkEncryption() error {
-	if s.CryptID != 1 || s.CryptSize == 0 || s.CryptSize%pageSize != 0 {
-		return unsupported("unsupported cryptid/size: %d, %d", s.CryptID, s.CryptSize)
-	}
-
-	if s.CryptOff+s.CryptSize > s.Size || s.CryptIDOffset >= s.Offset+s.CryptOff {
-		return malformed("invalid encrypted region bounds")
-	}
-
-	return nil
-}
-
 // MachOSlices parses every slice of a thin or FAT Mach-O file in memory.
 func MachOSlices(data []byte) ([]Slice, error) {
 	return readSlices(bytesSource(data), int64(len(data)))
@@ -342,11 +318,11 @@ func commandsEnd(header []byte) (int, int, error) {
 	case magicMachO64:
 		headerSize = machHeader64Size
 	default:
-		return 0, 0, malformed("invalid Mach-O header")
+		return 0, 0, malformed("unknown Mach-O magic %#x", binary.LittleEndian.Uint32(header))
 	}
 
-	if binary.LittleEndian.Uint32(header[16:]) > maxLoadCommands {
-		return 0, 0, malformed("invalid Mach-O header")
+	if ncmds := binary.LittleEndian.Uint32(header[16:]); ncmds > maxLoadCommands {
+		return 0, 0, malformed("Mach-O header claims %d load commands (limit %d)", ncmds, maxLoadCommands)
 	}
 
 	return headerSize, headerSize + int(binary.LittleEndian.Uint32(header[20:])), nil

@@ -136,39 +136,40 @@ func plan(a *archive) ([]plannedTarget, []Leftover, error) {
 
 		slices, err := a.slices(name)
 		if err != nil {
-			if hasRecords {
-				return nil, nil, fmt.Errorf("%s: %w", name, err)
+			leftover, err := classifyUnreadable(name, err, hasRecords)
+			if err != nil {
+				return nil, nil, err
 			}
 
-			continue // not a FairPlay binary
+			if leftover != nil {
+				leftovers = append(leftovers, *leftover)
+			}
+
+			continue
 		}
 
-		decrypt := false
+		var toDecrypt []Slice
 
 		for _, slice := range slices {
-			if !slice.Encrypted() {
-				continue
-			}
-
-			reason, err := leftoverReason(slice, hasRecords)
+			verdict, err := classifySlice(slice, hasRecords)
 			if err != nil {
 				return nil, nil, fmt.Errorf("%s: %w", name, err)
 			}
 
-			if reason == "" {
-				decrypt = true
-
-				continue
+			switch verdict.outcome {
+			case outcomeDecrypt:
+				toDecrypt = append(toDecrypt, slice)
+			case outcomeLeave:
+				leftovers = append(leftovers, Leftover{Member: name, CPU: slice.CPU(), CPUSubtype: slice.CPUSubtype, Reason: verdict.reason})
+			case outcomeSkip: // not encrypted
 			}
-
-			leftovers = append(leftovers, Leftover{Member: name, CPU: slice.CPU(), CPUSubtype: slice.CPUSubtype, Reason: reason})
 		}
 
-		if !decrypt {
+		if len(toDecrypt) == 0 {
 			continue
 		}
 
-		target, err := planTarget(a, name, recordPath, slices)
+		target, err := planTarget(a, name, recordPath, toDecrypt)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -179,27 +180,9 @@ func plan(a *archive) ([]plannedTarget, []Leftover, error) {
 	return targets, leftovers, nil
 }
 
-// leftoverReason returns why an encrypted slice cannot be decrypted, or ""
-// when it can.
-func leftoverReason(slice Slice, hasRecords bool) (string, error) {
-	switch {
-	case !slice.decryptable():
-		return "CPU type not supported", nil
-	case !hasRecords:
-		return "no SUPF or SUPP in SC_Info", nil
-	}
-
-	err := slice.checkEncryption()
-	if errors.Is(err, ErrUnsupported) {
-		return fmt.Sprintf("unsupported encryption (cryptid %d, size %d)", slice.CryptID, slice.CryptSize), nil
-	}
-
-	return "", err
-}
-
 // planTarget resolves the SINF and checks that the record file covers every
-// slice that will be decrypted, so a bad SC_Info fails before any output.
-func planTarget(a *archive, binaryPath, recordPath string, slices []Slice) (plannedTarget, error) {
+// slice in toDecrypt, so a bad SC_Info fails before any output.
+func planTarget(a *archive, binaryPath, recordPath string, toDecrypt []Slice) (plannedTarget, error) {
 	raw, err := a.read(recordPath)
 	if err != nil {
 		return plannedTarget{}, err
@@ -210,11 +193,9 @@ func planTarget(a *archive, binaryPath, recordPath string, slices []Slice) (plan
 		return plannedTarget{}, fmt.Errorf("%s: %w", recordPath, err)
 	}
 
-	for _, slice := range slices {
-		if slice.Encrypted() && slice.decryptable() {
-			if _, err := records.sliceRecords(slice); err != nil {
-				return plannedTarget{}, fmt.Errorf("%s: %w", recordPath, err)
-			}
+	for _, slice := range toDecrypt {
+		if _, err := records.sliceRecords(slice); err != nil {
+			return plannedTarget{}, fmt.Errorf("%s: %w", recordPath, err)
 		}
 	}
 

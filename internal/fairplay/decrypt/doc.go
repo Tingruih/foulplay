@@ -1,7 +1,6 @@
 // Package decrypt removes FairPlay encryption from App Store binaries offline.
 //
-// It started as a port of fairplay-decrypt's core.py and decrypt.py, which
-// remain the oracle for everything they support (testdata/gen_vectors.py).
+// It started as a port of fairplay-decrypt's core.py and decrypt.py.
 //
 // Decrypting one binary takes three files from the app package and one
 // account-bound secret:
@@ -11,11 +10,13 @@
 //   - the SINF (SC_Info/<name>.sinf), whose priv record holds the app's work
 //     key wrapped under the account credential;
 //   - a record file with one 32-byte record per encrypted page (a 16-byte
-//     wrapped page secret and a 16-byte CBC IV): SUPF (<name>.supf,
-//     <name>.v5.supf), looked up per architecture, or SUPP (<name>.supp,
-//     <name>.v4.supp), indexed by absolute file page;
-//   - the 16-byte account credential (see package retrieve). Apple Arcade
-//     apps need the account's separate Arcade credential.
+//     wrapped page secret and a 16-byte CBC IV): SUPF (<name>.supf version
+//     3, <name>.v5.supf version 5), looked up per architecture, or SUPP
+//     (<name>.supp variant 1, <name>.v4.supp variant 4), indexed by absolute
+//     file page;
+//   - the 16-byte account credential, extracted once from a jailbroken device
+//     signed in to the account. Apple Arcade apps need the account's separate
+//     Arcade credential.
 //
 // The steps are:
 //
@@ -37,8 +38,11 @@
 // only the Mach-O header and the SUPF lookup differ. Other CPU types are
 // reported, never guessed at.
 //
+// Which slices are decrypted, left encrypted or rejected is decided in one
+// place, support.go.
+//
 // Differences from decrypt.py: IPA decrypts arm64_32 and arm slices too,
-// accepts SUPP when there is no SUPF, verifies the plaintext, and refuses to
-// write an IPA that would keep any encrypted slice (IncompleteError) unless
-// IPAOptions.AllowEncryptedLeftovers is set.
+// accepts SUPF version 3 and SUPP when there is no SUPF, verifies the
+// plaintext, and refuses to write an IPA that would keep any encrypted slice
+// (IncompleteError) unless IPAOptions.AllowEncryptedLeftovers is set.
 package decrypt
