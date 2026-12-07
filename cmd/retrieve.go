@@ -1,0 +1,424 @@
+package cmd
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Tingruih/foulplay/internal/fairplay/decrypt"
+	"github.com/Tingruih/foulplay/internal/fairplay/retrieve"
+	"github.com/Tingruih/foulplay/internal/ssh"
+	"github.com/spf13/cobra"
+	"golang.org/x/term"
+)
+
+// Device-side paths. The keybag is kept between runs (it is device-level and
+// reusable, DESIGN.md / extraction-path §5); everything else is cleaned up.
+const (
+	tweakDir         = "/var/jb/usr/lib/TweakInject"
+	deviceDylib      = "/tmp/fp_retrieve.dylib"
+	devicePlist      = "/tmp/fp_retrieve.plist"
+	deviceConvert    = "/tmp/fp_convert"
+	deviceKeybag     = "/tmp/fp_keybag_plain.bin"
+	deviceCredential = "/tmp/fp_credential.bin"
+	deviceInjectLog  = "/tmp/fp_inject.log"
+)
+
+// cleanupDeviceTimeout bounds the best-effort device cleanup, which runs even
+// after the command's context is cancelled.
+const cleanupDeviceTimeout = 30 * time.Second
+
+// errAborted is returned when the user abandons the interactive app picker.
+var errAborted = errors.New("retrieve aborted")
+
+// deviceApp is one installed App Store app found on the device: a FairPlay
+// app (it has a SINF) whose main executable and SINF were located together.
+type deviceApp struct {
+	Name string // the bundle directory basename, e.g. "Dcard.app"
+	Exe  string // absolute path to the main executable on the device
+	Sinf string // absolute path to the main executable's SINF on the device
+}
+
+//nolint:wrapcheck
+func retrieveCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "retrieve",
+		Short: "Extract the account's FairPlay credential from the device",
+		Long: `Extract the signed-in account's 16-byte FairPlay credential from a
+jailbroken iOS 18 device and store it in the keychain, so "decrypt" and "get"
+can run offline afterwards.
+
+retrieve injects a helper into fairplayd, triggers a FairPlay decryption by
+launching an installed App Store app, steals the plaintext keybag, and turns it
+into the credential on the device. It is interactive: you choose which installed
+app to use. That app MUST have been purchased and downloaded with the same Apple
+ID you are signed into with "foulplay auth login", or the recovered credential
+will be wrong.
+
+The device is never rebooted; only fairplayd is restarted.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runRetrieve(cmd)
+		},
+	}
+}
+
+//nolint:wrapcheck
+func runRetrieve(cmd *cobra.Command) error {
+	ctx := cmd.Context()
+
+	interactive, _ := ctx.Value(interactiveKey).(bool)
+	if !interactive || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
+		return errors.New(`"foulplay retrieve" needs an interactive terminal: you must choose which installed App Store app to use on the device`)
+	}
+
+	// Which account are we recovering the credential for? Show it so the user
+	// can pick an app that belongs to the same Apple ID.
+	info, err := dependencies.AppStore.AccountInfo()
+	if err != nil {
+		return err
+	}
+	account := info.Account
+
+	fmt.Fprintf(os.Stderr,
+		"foulplay is signed in as %s.\nThe App Store app you pick on the device MUST have been purchased and downloaded\nwith this same Apple ID, or the recovered credential will be wrong.\n\n",
+		account.Email)
+
+	client, err := openDevice()
+	if err != nil {
+		return err
+	}
+	defer client.Close() //nolint:errcheck
+
+	// Reuse an already-captured keybag when one is present: it is device-level
+	// and does not need re-capturing (extraction-path §5). We still need an app
+	// SINF below, but we can skip injecting fairplayd and triggering an app.
+	keybagReady := false
+	if exists, err := deviceFileExists(ctx, client, deviceKeybag); err != nil {
+		return err
+	} else if exists {
+		reuse, err := promptYesNo("A previously captured keybag was found on the device ("+deviceKeybag+"). Reuse it and skip re-triggering fairplayd?", true)
+		if err != nil {
+			return err
+		}
+		keybagReady = reuse
+	}
+
+	// The convert binary runs on the device in both paths.
+	if err := deployConvert(ctx, client); err != nil {
+		return err
+	}
+	defer cleanupDevice(client)
+
+	if !keybagReady {
+		if err := deployInject(ctx, client); err != nil {
+			return err
+		}
+	}
+
+	apps, err := listApps(ctx, client)
+	if err != nil {
+		return err
+	}
+	if len(apps) == 0 {
+		return errors.New("no installed App Store apps with a SINF were found on the device; install an app bought with this Apple ID and try again")
+	}
+
+	// Pick an app (its SINF feeds convert; when capturing, its executable is
+	// also the trigger). A capture miss loops back to the picker.
+	var sinfPath string
+	for {
+		app, err := chooseApp(apps)
+		if err != nil {
+			return err
+		}
+
+		if keybagReady {
+			sinfPath = app.Sinf
+			break
+		}
+
+		captured, err := triggerCapture(ctx, client, app.Exe)
+		if err != nil {
+			return err
+		}
+		if captured {
+			sinfPath = app.Sinf
+			dependencies.Logger.Log().Str("app", app.Name).Msg("captured keybag")
+			break
+		}
+
+		fmt.Fprintf(os.Stderr,
+			"\nNo keybag was captured from %s: its code pages are probably already cached by\nthe kernel, so fairplayd did not decrypt it. Pick a different app you have NOT\nopened recently. Do NOT reboot the device.\n\n",
+			app.Name)
+	}
+
+	// Run convert on the device and read back the credential.
+	if err := runConvert(ctx, client, sinfPath); err != nil {
+		return err
+	}
+
+	raw, err := client.ReadFile(ctx, deviceCredential)
+	if err != nil {
+		return err
+	}
+
+	credential, err := decrypt.ParseCredential(raw)
+	if err != nil {
+		return fmt.Errorf("device produced an invalid credential: %w", err)
+	}
+
+	if err := storeCredential(credential); err != nil {
+		return err
+	}
+
+	dependencies.Logger.Log().
+		Str("email", account.Email).
+		Bool("success", true).
+		Msg("credential stored; \"decrypt\" and \"get\" can now run offline")
+
+	return nil
+}
+
+// openDevice builds an ssh client from ~/.foulplay/config.yaml, the same
+// configuration "foulplay config" edits.
+func openDevice() (*ssh.Client, error) {
+	path, err := ssh.ConfigPath()
+	if err != nil {
+		return nil, err
+	}
+
+	config, err := ssh.LoadConfig(path)
+	if err != nil {
+		return nil, err
+	}
+
+	stateDirectory, err := prepareStateDirectory(dependencies.OS, dependencies.Machine.HomeDirectory())
+	if err != nil {
+		return nil, err
+	}
+
+	client, err := ssh.Open(config, ssh.Options{StateDirectory: stateDirectory})
+	if err != nil {
+		return nil, fmt.Errorf("connect to device: %w", err)
+	}
+
+	return client, nil
+}
+
+// deployConvert uploads the signed convert binary and makes it executable.
+func deployConvert(ctx context.Context, client *ssh.Client) error {
+	if err := client.WriteFile(ctx, deviceConvert, retrieve.Convert); err != nil {
+		return fmt.Errorf("upload convert binary: %w", err)
+	}
+
+	if _, err := runScript(ctx, client, "chmod 0700 "+ssh.ShellQuote(deviceConvert)); err != nil {
+		return fmt.Errorf("prepare convert binary: %w", err)
+	}
+
+	return nil
+}
+
+// deployInject installs the fairplayd helper into TweakInject and restarts
+// fairplayd so the next app launch loads it. This restarts a userspace daemon
+// only; it never reboots the device.
+func deployInject(ctx context.Context, client *ssh.Client) error {
+	if err := client.WriteFile(ctx, deviceDylib, retrieve.InjectDylib); err != nil {
+		return fmt.Errorf("upload inject dylib: %w", err)
+	}
+	if err := client.WriteFile(ctx, devicePlist, retrieve.TweakPlist); err != nil {
+		return fmt.Errorf("upload inject filter: %w", err)
+	}
+
+	// The uploads are 0600 (umask 077) and cp keeps that mode, but fairplayd
+	// runs as mobile: ElleKit could not read a root-only dylib/filter inside it,
+	// so the helper would silently never load. Make the installed copies 0644.
+	script := "cp " + ssh.ShellQuote(deviceDylib) + " " + ssh.ShellQuote(tweakDir+"/fp_retrieve.dylib") +
+		" && cp " + ssh.ShellQuote(devicePlist) + " " + ssh.ShellQuote(tweakDir+"/fp_retrieve.plist") +
+		" && chmod 0644 " + ssh.ShellQuote(tweakDir+"/fp_retrieve.dylib") + " " + ssh.ShellQuote(tweakDir+"/fp_retrieve.plist") +
+		" && killall -TERM fairplayd.A2 fairplayd.H2 2>/dev/null || true"
+
+	if _, err := runScript(ctx, client, script); err != nil {
+		return fmt.Errorf("install fairplayd helper: %w", err)
+	}
+
+	return nil
+}
+
+// listApps enumerates installed App Store apps that carry a SINF, locating each
+// one's main executable by the SINF whose name matches a file in the bundle
+// root. The SINF filename stem is the executable name (SC_Info/<exe>.sinf), so
+// this needs no plist parsing. Run under /bin/sh so an unmatched glob stays
+// literal (the device login shell may be zsh, where it would abort).
+func listApps(ctx context.Context, client *ssh.Client) ([]deviceApp, error) {
+	const script = `for app in /var/containers/Bundle/Application/*/*.app; do
+  [ -d "$app/SC_Info" ] || continue
+  for sinf in "$app"/SC_Info/*.sinf; do
+    [ -f "$sinf" ] || continue
+    base=${sinf##*/}; base=${base%.sinf}; base=${base%.v4}
+    if [ -f "$app/$base" ]; then printf '%s\t%s\n' "$app/$base" "$sinf"; break; fi
+  done
+done`
+
+	out, err := runScript(ctx, client, script)
+	if err != nil {
+		return nil, fmt.Errorf("list installed apps: %w", err)
+	}
+
+	var apps []deviceApp
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		exe, sinf, ok := strings.Cut(line, "\t")
+		if !ok {
+			continue
+		}
+
+		apps = append(apps, deviceApp{
+			Name: filepath.Base(filepath.Dir(exe)),
+			Exe:  exe,
+			Sinf: sinf,
+		})
+	}
+
+	return apps, nil
+}
+
+// chooseApp prints the numbered app list and reads a selection, repeating until
+// a valid number is entered. Entering "q" (or nothing) aborts.
+func chooseApp(apps []deviceApp) (deviceApp, error) {
+	fmt.Fprintln(os.Stderr, "Installed App Store apps on the device:")
+	for i, app := range apps {
+		fmt.Fprintf(os.Stderr, "  %d) %s\n", i+1, app.Name)
+	}
+	fmt.Fprintln(os.Stderr,
+		"\nSelect an app to use. Pick one that (1) was downloaded with the Apple ID above\nand (2) you have NOT opened recently, so its code pages are not still cached.")
+
+	for {
+		line, err := readPrompt(fmt.Sprintf("Enter a number 1-%d (or 'q' to abort): ", len(apps)), false)
+		if err != nil {
+			return deviceApp{}, fmt.Errorf("read selection: %w", err)
+		}
+
+		line = strings.TrimSpace(line)
+		if line == "" || strings.EqualFold(line, "q") {
+			return deviceApp{}, errAborted
+		}
+
+		choice, err := strconv.Atoi(line)
+		if err != nil || choice < 1 || choice > len(apps) {
+			fmt.Fprintf(os.Stderr, "Please enter a number between 1 and %d.\n", len(apps))
+			continue
+		}
+
+		return apps[choice-1], nil
+	}
+}
+
+// triggerCapture restarts fairplayd (reloading the helper), launches the app's
+// main executable to force a FairPlay decryption, kills it, and reports whether
+// the plaintext keybag appeared. The whole sequence is one idempotent command,
+// safe to re-run if ssh retries it. Never reboots.
+func triggerCapture(ctx context.Context, client *ssh.Client, exe string) (bool, error) {
+	fmt.Fprintln(os.Stderr, "Triggering fairplayd (this takes about 15 seconds)...")
+
+	script := "rm -f " + ssh.ShellQuote(deviceKeybag) + "\n" +
+		"killall -TERM fairplayd.A2 fairplayd.H2 2>/dev/null || true\n" +
+		ssh.ShellQuote(exe) + " >/dev/null 2>&1 & p=$!\n" +
+		"sleep 12\n" +
+		"kill -9 $p 2>/dev/null || true\n" +
+		"if [ -e " + ssh.ShellQuote(deviceKeybag) + " ]; then echo captured; else echo none; fi"
+
+	out, err := runScript(ctx, client, script)
+	if err != nil {
+		return false, fmt.Errorf("trigger fairplayd: %w", err)
+	}
+
+	captured := strings.TrimSpace(string(out)) == "captured"
+
+	if !captured {
+		if log, err := client.ReadFile(ctx, deviceInjectLog); err == nil && len(log) > 0 {
+			dependencies.Logger.Verbose().Str("inject_log", strings.TrimSpace(string(log))).Msg("fairplayd helper log")
+		}
+	}
+
+	return captured, nil
+}
+
+// runConvert runs the device convert binary. The rm guard means a convert that
+// already succeeded but whose ssh call was retried (exit 255) does not fail the
+// second time on convert's "output already exists" check.
+func runConvert(ctx context.Context, client *ssh.Client, sinfPath string) error {
+	script := "rm -f " + ssh.ShellQuote(deviceCredential) + "\n" +
+		ssh.ShellQuote(deviceConvert) + " " +
+		ssh.ShellQuote(deviceKeybag) + " " +
+		ssh.ShellQuote(sinfPath) + " " +
+		ssh.ShellQuote(deviceCredential)
+
+	if _, err := runScript(ctx, client, script); err != nil {
+		return fmt.Errorf("derive credential on device: %w", err)
+	}
+
+	return nil
+}
+
+// cleanupDevice removes the uploaded binaries, the credential and the injected
+// helper, then restarts fairplayd to drop the helper. The plaintext keybag is
+// kept (reusable). Best effort: it runs even after ctx is cancelled.
+func cleanupDevice(client *ssh.Client) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), cleanupDeviceTimeout)
+	defer cancel()
+
+	script := "rm -f " + ssh.ShellQuote(deviceConvert) + " " + ssh.ShellQuote(deviceCredential) + " " +
+		ssh.ShellQuote(deviceDylib) + " " + ssh.ShellQuote(devicePlist) + " " +
+		ssh.ShellQuote(tweakDir+"/fp_retrieve.dylib") + " " + ssh.ShellQuote(tweakDir+"/fp_retrieve.plist") + "\n" +
+		"killall -TERM fairplayd.A2 fairplayd.H2 2>/dev/null || true"
+
+	if _, err := runScript(ctx, client, script); err != nil {
+		dependencies.Logger.Verbose().Err(err).Msg("device cleanup incomplete")
+	}
+}
+
+// deviceFileExists reports whether path exists on the device.
+func deviceFileExists(ctx context.Context, client *ssh.Client, path string) (bool, error) {
+	out, err := runScript(ctx, client, "if [ -e "+ssh.ShellQuote(path)+" ]; then echo yes; else echo no; fi")
+	if err != nil {
+		return false, fmt.Errorf("check %s on device: %w", path, err)
+	}
+
+	return strings.TrimSpace(string(out)) == "yes", nil
+}
+
+// runScript runs script through /bin/sh on the device, so parameter expansion
+// and unmatched globs behave the same regardless of the login shell.
+func runScript(ctx context.Context, client *ssh.Client, script string) ([]byte, error) {
+	return client.Run(ctx, "sh -c "+ssh.ShellQuote(script)) //nolint:wrapcheck
+}
+
+// promptYesNo asks a yes/no question with the given default.
+func promptYesNo(question string, def bool) (bool, error) {
+	suffix := " [Y/n] "
+	if !def {
+		suffix = " [y/N] "
+	}
+
+	line, err := readPrompt(question+suffix, false)
+	if err != nil {
+		return false, fmt.Errorf("read answer: %w", err)
+	}
+
+	line = strings.ToLower(strings.TrimSpace(line))
+	if line == "" {
+		return def, nil
+	}
+
+	return line == "y" || line == "yes", nil
+}
