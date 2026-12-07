@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -9,36 +8,28 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/Tingruih/foulplay/pkg/fairplay/decrypt"
+	"github.com/Tingruih/foulplay/internal/fairplay/decrypt"
 	"github.com/spf13/cobra"
 )
 
 func decryptCmd() *cobra.Command {
-	var credentialPath, outputPath string
+	var outputPath string
 
 	cmd := &cobra.Command{
 		Use:   "decrypt <ipa>",
 		Short: "Decrypt the FairPlay-encrypted binaries of an IPA offline",
 		Long: `Decrypt every FairPlay-encrypted binary (arm64, arm64_32, arm) of an IPA
-with the account's 16-byte credential, verify the plaintext against the code
-signature, and write a new IPA. The input is never modified and an existing
+with the account's stored 16-byte credential, verify the plaintext against the
+code signature, and write a new IPA. The credential comes from the keychain;
+run "foulplay retrieve" once first. The input is never modified and an existing
 output is never overwritten.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			input := args[0]
 
-			if credentialPath == "" {
-				return errors.New("a credential is required; use the \"--credential\" flag")
-			}
-
-			raw, err := os.ReadFile(credentialPath)
+			credential, err := loadCredential()
 			if err != nil {
-				return fmt.Errorf("read credential: %w", err)
-			}
-
-			credential, err := decrypt.ParseCredential(raw)
-			if err != nil {
-				return fmt.Errorf("credential %s: %w", credentialPath, err)
+				return err
 			}
 
 			if outputPath == "" {
@@ -81,7 +72,6 @@ output is never overwritten.`,
 		},
 	}
 
-	cmd.Flags().StringVarP(&credentialPath, "credential", "c", "", "16-byte FairPlay credential file of the account that owns the app (required)")
 	cmd.Flags().StringVarP(&outputPath, "output", "o", "", "destination of the decrypted IPA (default: <input>.decrypted.ipa); never overwritten")
 
 	return cmd
