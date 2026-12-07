@@ -51,6 +51,9 @@ func rootCmd() *cobra.Command {
 	cmd.AddCommand(searchCmd())
 	cmd.AddCommand(ListVersionsCmd())
 	cmd.AddCommand(decryptCmd())
+	cmd.AddCommand(getCmd())
+	cmd.AddCommand(retrieveCmd())
+	cmd.AddCommand(configCmd())
 
 	return cmd
 }
