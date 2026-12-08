@@ -68,7 +68,6 @@ _Static_assert(sizeof(vm_address_t) == 8, "requires 64-bit VM addresses");
 #define CHUNK_MAX 0x10000            /* static buffer cap; uid-layer is ~1840    */
 #define NSLOTS 4                     /* 0 IV, 1 SIDB, 2 X27 head, 3 X27 tail     */
 #define EVENT_COUNT 8
-#define REG_COUNT 30
 
 /* WCR skeleton: E=1, PAC=EL0, LSC=load; BAS filled per slot. */
 #define WCR_BASE (UINT64_C(1) | (UINT64_C(2) << 1) | (UINT64_C(1) << 3))
@@ -92,7 +91,7 @@ static atomic_uint                g_ncand;
 static intptr_t                   g_slide;
 static int                        g_log = -1;
 static struct sigaction           g_previous;
-static atomic_uint                g_next_event, g_slot_hits[NSLOTS], g_lost_events, g_rearm;
+static atomic_uint                g_next_event, g_lost_events, g_rearm;
 
 /* Masked keybag snapshotted in-handler at the tail hit: body [0, tail) is
  * decrypted, the last 16-byte block is still ciphertext (the faulting load has
@@ -116,8 +115,8 @@ static size_t  g_sidb_filesize;   /* full sidb size (fstat); the chunk_len sourc
 
 struct event {
     atomic_uint ready;
-    uint32_t    esr, slot_mask, hit;
-    uint64_t    far, pc, lr, sp, thread, x27;
+    uint32_t    slot_mask;
+    uint64_t    far, pc, thread, x27;
 };
 static struct event g_events[EVENT_COUNT];
 
@@ -365,13 +364,9 @@ static void on_sigtrap(int sig, siginfo_t *info, void *context) {
     unsigned index = atomic_fetch_add_explicit(&g_next_event, 1, memory_order_relaxed);
     if (index < EVENT_COUNT) {
         struct event *e = &g_events[index];
-        e->esr = esr; e->far = mc->__es.__far; e->slot_mask = mask; e->thread = self;
+        e->far = mc->__es.__far; e->slot_mask = mask; e->thread = self;
         e->pc = arm_thread_state64_get_pc(mc->__ss);
-        e->lr = arm_thread_state64_get_lr(mc->__ss);
-        e->sp = arm_thread_state64_get_sp(mc->__ss);
         e->x27 = mc->__ss.__x[27];
-        for (unsigned i = 0; i < NSLOTS; i++) if (mask & (1u << i))
-            e->hit = atomic_fetch_add_explicit(&g_slot_hits[i], 1, memory_order_relaxed);
 
         /* Tail read: the body [0, tail) is decrypted in place, the last block is
          * still ciphertext. Snapshot the whole chunk; publish only if it has a
