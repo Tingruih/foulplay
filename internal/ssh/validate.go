@@ -26,7 +26,7 @@ func Check(ctx context.Context, config Config, opts Options) error {
 	}
 	defer target.close() //nolint:errcheck
 
-	ctx, cancel := context.WithTimeout(ctx, opts.timeout())
+	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
 	defer cancel()
 
 	var stderr bytes.Buffer
@@ -34,7 +34,7 @@ func Check(ctx context.Context, config Config, opts Options) error {
 	// -v makes ssh name every Host block it applies, which is the only way
 	// to tell "matched ipad" from "matched nothing": for an unknown Host
 	// ssh -G succeeds and prints defaults.
-	cmd := exec.CommandContext(ctx, opts.sshPath(), append([]string{"-G", "-v"}, target.args()...)...)
+	cmd := exec.CommandContext(ctx, sshExecutable, append([]string{"-G", "-v"}, target.args()...)...)
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {

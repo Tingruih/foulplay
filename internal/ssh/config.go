@@ -58,12 +58,6 @@ type Config struct {
 	SSHConfig string
 }
 
-// IsDefault reports whether c configures nothing, so the default
-// connection is used.
-func (c Config) IsDefault() bool {
-	return c.SSHAlias == "" && c.SSHConfig == ""
-}
-
 // ConfigPath returns ~/.foulplay/config.yaml without creating anything.
 func ConfigPath() (string, error) {
 	root, err := fphome.Root()

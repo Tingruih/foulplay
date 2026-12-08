@@ -44,12 +44,7 @@ func (e *ExitError) Error() string {
 
 // Client runs commands on the device with the system ssh.
 type Client struct {
-	target  *target
-	sshPath string
-	timeout time.Duration
-
-	// sleep waits between retries; replaced only to make retries instant.
-	sleep func(context.Context, time.Duration) error
+	target *target
 }
 
 // Open prepares a Client for config. It does not connect, except that for
@@ -73,12 +68,7 @@ func Open(config Config, opts Options) (*Client, error) {
 		return nil, err
 	}
 
-	return &Client{
-		target:  target,
-		sshPath: opts.sshPath(),
-		timeout: opts.timeout(),
-		sleep:   sleepContext,
-	}, nil
+	return &Client{target: target}, nil
 }
 
 // Close removes the temporary ssh_config copy. The Client must not be used
@@ -112,7 +102,7 @@ func (c *Client) run(ctx context.Context, command string, input []byte) ([]byte,
 			return stdout, err
 		}
 
-		if err := c.sleep(ctx, backoff); err != nil {
+		if err := sleepContext(ctx, backoff); err != nil {
 			return nil, err
 		}
 
@@ -121,12 +111,12 @@ func (c *Client) run(ctx context.Context, command string, input []byte) ([]byte,
 }
 
 func (c *Client) attempt(ctx context.Context, command string, input []byte) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
 	defer cancel()
 
 	var stdout, stderr bytes.Buffer
 
-	cmd := exec.CommandContext(ctx, c.sshPath, c.target.args(command)...)
+	cmd := exec.CommandContext(ctx, sshExecutable, c.target.args(command)...)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	cmd.WaitDelay = waitDelay
@@ -143,7 +133,7 @@ func (c *Client) attempt(ctx context.Context, command string, input []byte) ([]b
 
 	if ctx.Err() != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, fmt.Errorf("device command timed out after %s", c.timeout)
+			return nil, fmt.Errorf("device command timed out after %s", attemptTimeout)
 		}
 
 		return nil, ctx.Err()
@@ -154,7 +144,7 @@ func (c *Client) attempt(ctx context.Context, command string, input []byte) ([]b
 		return stdout.Bytes(), &ExitError{Code: exitErr.ExitCode(), Stderr: stderr.String()}
 	}
 
-	return nil, fmt.Errorf("run %s: %w", c.sshPath, err)
+	return nil, fmt.Errorf("run %s: %w", sshExecutable, err)
 }
 
 // ShellQuote quotes s as one word for a POSIX shell.

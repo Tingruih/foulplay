@@ -8,8 +8,11 @@ import (
 	"time"
 )
 
-// DefaultTimeout bounds one ssh attempt, connection included.
-const DefaultTimeout = 120 * time.Second
+// sshExecutable is the system OpenSSH client, looked up in PATH.
+const sshExecutable = "ssh"
+
+// attemptTimeout bounds one ssh attempt, connection included.
+const attemptTimeout = 120 * time.Second
 
 // Options are the parts of a connection that come from the program rather
 // than from the configuration.
@@ -17,26 +20,6 @@ type Options struct {
 	// StateDirectory holds the private temporary copy of ssh_config
 	// (normally ~/.foulplay/state). Required when Config.SSHConfig is set.
 	StateDirectory string
-	// SSHPath is the ssh executable; empty means "ssh" from PATH.
-	SSHPath string
-	// Timeout bounds each ssh attempt; zero means DefaultTimeout.
-	Timeout time.Duration
-}
-
-func (o Options) sshPath() string {
-	if o.SSHPath == "" {
-		return "ssh"
-	}
-
-	return o.SSHPath
-}
-
-func (o Options) timeout() time.Duration {
-	if o.Timeout <= 0 {
-		return DefaultTimeout
-	}
-
-	return o.Timeout
 }
 
 // target is a Config turned into ssh arguments. When the Config carries
