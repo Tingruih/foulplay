@@ -3,7 +3,10 @@
 #   make convert    -> build/convert.ios    (arm64,  signed) : plaintext keybag + SINF -> credential
 #   make inject     -> build/inject.dylib   (arm64e+arm64 fat, signed) : steal + unmask keybag inside fairplayd
 #   make all        -> convert inject
-#   make deploy     -> install inject.dylib + filter on the device, restart fairplayd
+#
+# Installing on the device is not done here: `foulplay retrieve` embeds these
+# outputs (via the top-level Makefile's go build), installs the helper with
+# per-step error reporting, and removes it again when it finishes.
 #
 # Device builds need Xcode's iPhoneOS SDK and `ldid`.
 # NEVER reboot the device to clear caches (see repo CLAUDE.md): trigger a fresh
@@ -38,10 +41,7 @@ INJECT_FLAGS := $(INJECT_ARCH) -miphoneos-version-min=14.0 -O2 -std=c11 -Wall -W
 INJECT_SRC   := inject/inject.c inject/mask.c version/version.c
 INJECT_HDR   := version/version.h inject/mask.h
 
-DEVICE     := ipad
-TWEAK_DIR  := /var/jb/usr/lib/TweakInject
-
-.PHONY: all convert inject deploy clean
+.PHONY: all convert inject clean
 all: convert inject
 
 $(BUILD):
@@ -57,13 +57,6 @@ inject: $(BUILD)/inject.dylib
 $(BUILD)/inject.dylib: Makefile $(INJECT_SRC) $(INJECT_HDR) inject/inject.entitlements.plist | $(BUILD)
 	$(IOS_CC) $(INJECT_FLAGS) -dynamiclib $(INJECT_SRC) -o "$@"
 	$(LDID) -Sinject/inject.entitlements.plist "$@"
-
-# Install the observer and its filter, then restart fairplayd. Never reboots.
-deploy: $(BUILD)/inject.dylib inject/tweak.plist
-	scp -q "$(BUILD)/inject.dylib" inject/tweak.plist $(DEVICE):/tmp/
-	ssh $(DEVICE) 'cp /tmp/inject.dylib $(TWEAK_DIR)/fp_retrieve.dylib; \
-	               cp /tmp/tweak.plist  $(TWEAK_DIR)/fp_retrieve.plist; \
-	               killall -TERM fairplayd.A2 fairplayd.H2 2>/dev/null; echo deployed, fairplayd restarted'
 
 clean:
 	rm -rf "$(BUILD)"
