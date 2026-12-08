@@ -13,8 +13,8 @@ import (
 //
 //   - skip:    the slice is not encrypted (cryptid 0); nothing to do.
 //   - decrypt: the slice is encrypted and every precondition holds.
-//   - leave:   the slice is encrypted but cannot be decrypted; it is copied
-//     as is and reported as a Leftover with a reason.
+//   - leave:   the slice is encrypted but cannot be decrypted; it is
+//     reported as a Leftover with a reason, which fails the run.
 //
 // Input that contradicts itself (an encrypted region outside its slice, a
 // cryptid inside the region it encrypts) is an error, not a leftover: the file
@@ -116,8 +116,8 @@ func checkRegion(slice Slice) error {
 //     to read it fails the run.
 //   - Anything without a Mach-O magic is not a binary and is copied as is.
 //   - A Mach-O this package cannot parse might be encrypted. It is reported
-//     as a leftover instead of being copied silently, so the default refusal
-//     to write an IPA with encrypted slices still holds.
+//     as a leftover instead of being copied silently, so the refusal to write
+//     an IPA with encrypted slices still holds.
 //   - I/O and decompression errors fail the run.
 func classifyUnreadable(member string, err error, hasRecords bool) (*Leftover, error) {
 	switch {

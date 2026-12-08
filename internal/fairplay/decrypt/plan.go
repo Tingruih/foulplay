@@ -20,9 +20,8 @@ var recordSuffixes = []string{".v5.supf", ".supf", ".v4.supp", ".supp"}
 // Target is one binary to decrypt together with the SC_Info files that
 // decrypt it. All paths are archive member names.
 type Target struct {
-	Binary  string
-	SINF    string
-	Records string // SUPF or SUPP
+	Binary string
+	SINF   string
 }
 
 type plannedTarget struct {
@@ -160,7 +159,7 @@ func plan(a *archive) ([]plannedTarget, []Leftover, error) {
 			case outcomeDecrypt:
 				toDecrypt = append(toDecrypt, slice)
 			case outcomeLeave:
-				leftovers = append(leftovers, Leftover{Member: name, CPU: slice.CPU(), CPUSubtype: slice.CPUSubtype, Reason: verdict.reason})
+				leftovers = append(leftovers, Leftover{Member: name, CPU: slice.CPU(), Reason: verdict.reason})
 			case outcomeSkip: // not encrypted
 			}
 		}
@@ -205,7 +204,7 @@ func planTarget(a *archive, binaryPath, recordPath string, toDecrypt []Slice) (p
 	}
 
 	return plannedTarget{
-		Target:  Target{Binary: binaryPath, SINF: sinfPath, Records: recordPath},
+		Target:  Target{Binary: binaryPath, SINF: sinfPath},
 		records: records,
 	}, nil
 }

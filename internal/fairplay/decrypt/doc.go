@@ -44,5 +44,5 @@
 // Differences from decrypt.py: IPA decrypts arm64_32 and arm slices too,
 // accepts SUPF version 3 and SUPP when there is no SUPF, verifies the
 // plaintext, and refuses to write an IPA that would keep any encrypted slice
-// (IncompleteError) unless IPAOptions.AllowEncryptedLeftovers is set.
+// (IncompleteError).
 package decrypt

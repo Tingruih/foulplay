@@ -81,21 +81,6 @@ func (s *SINF) Field(kind string) ([]byte, error) {
 	return s.data[field.start:field.end], nil
 }
 
-// User returns the 32-bit account identifier from the "user" field, the key
-// under which credentials are stored.
-func (s *SINF) User() (uint32, error) {
-	user, err := s.Field("user")
-	if err != nil {
-		return 0, err
-	}
-
-	if len(user) != 4 {
-		return 0, malformed("SINF user field is %d bytes, want 4", len(user))
-	}
-
-	return binary.BigEndian.Uint32(user), nil
-}
-
 // IsArcade reports whether the app is licensed through Apple Arcade. Its
 // SINF unwraps only with the account's separate Arcade credential.
 func (s *SINF) IsArcade() bool {

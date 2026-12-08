@@ -13,18 +13,6 @@ import (
 
 const zip64ExtraID = 0x0001
 
-// CredentialFunc returns the credential for one SINF. It is called once per
-// distinct SINF before any output is written; sinf.User and sinf.IsArcade
-// tell a keyring lookup which credential to return.
-type CredentialFunc func(sinfPath string, sinf *SINF) (Credential, error)
-
-// StaticCredential returns a CredentialFunc that always yields credential.
-func StaticCredential(credential Credential) CredentialFunc {
-	return func(string, *SINF) (Credential, error) {
-		return credential, nil
-	}
-}
-
 // Progress reports one decrypted binary.
 type Progress struct {
 	Index    int // 1-based
@@ -38,14 +26,10 @@ type Progress struct {
 type IPAOptions struct {
 	// Context cancels the run between binaries; nil means no cancellation.
 	Context context.Context //nolint:containedctx // An options struct is the natural place here.
-	// Credential is required.
-	Credential CredentialFunc
+	// Credential unwraps the work key of every SINF in the archive.
+	Credential Credential
 	// Progress is optional and called after each binary is decrypted.
 	Progress func(Progress)
-	// AllowEncryptedLeftovers writes the output even when some slices cannot
-	// be decrypted; they are returned in IPAResult.Leftovers. By default IPA
-	// fails with an *IncompleteError before writing anything.
-	AllowEncryptedLeftovers bool
 }
 
 // IPAResult summarises a successful IPA call.
@@ -55,7 +39,6 @@ type IPAResult struct {
 	// Unverified lists decrypted binaries whose code signature has no
 	// pre-encryption hashes, so their plaintext could not be checked.
 	Unverified []string
-	Leftovers  []Leftover // only with AllowEncryptedLeftovers
 }
 
 // IPA writes a copy of the archive at inputPath to outputPath with every
@@ -63,15 +46,13 @@ type IPAResult struct {
 //
 // outputPath must not exist and is never overwritten. The archive is built in
 // a temporary file next to it and linked into place only after every binary
-// decrypted and verified, so a failure leaves no output behind.
+// decrypted and verified, so a failure leaves no output behind. An archive in
+// which any encrypted slice cannot be decrypted fails with an *IncompleteError
+// before anything is written.
 //
 // Each binary is decompressed in full exactly once: planning reads only
 // Mach-O headers.
 func IPA(inputPath, outputPath string, options IPAOptions) (IPAResult, error) {
-	if options.Credential == nil {
-		return IPAResult{}, errors.New("no credential source")
-	}
-
 	if options.Context == nil {
 		options.Context = context.Background()
 	}
@@ -96,7 +77,7 @@ func IPA(inputPath, outputPath string, options IPAOptions) (IPAResult, error) {
 		return IPAResult{}, err
 	}
 
-	if len(leftovers) > 0 && !options.AllowEncryptedLeftovers {
+	if len(leftovers) > 0 {
 		return IPAResult{}, &IncompleteError{Leftovers: leftovers}
 	}
 
@@ -109,7 +90,7 @@ func IPA(inputPath, outputPath string, options IPAOptions) (IPAResult, error) {
 		return IPAResult{}, err
 	}
 
-	result := IPAResult{Leftovers: leftovers}
+	var result IPAResult
 	for _, target := range targets {
 		result.Targets = append(result.Targets, target.Target)
 	}
@@ -140,9 +121,9 @@ func checkPaths(inputPath, outputPath string) error {
 	return nil
 }
 
-// resolveWorkKeys asks for the credential of each distinct SINF and unwraps
-// its work key, all before any decryption starts.
-func resolveWorkKeys(source *archive, targets []plannedTarget, lookup CredentialFunc) (map[string][16]byte, error) {
+// resolveWorkKeys unwraps the work key of each distinct SINF, all before any
+// decryption starts.
+func resolveWorkKeys(source *archive, targets []plannedTarget, credential Credential) (map[string][16]byte, error) {
 	keys := map[string][16]byte{}
 
 	for _, target := range targets {
@@ -158,11 +139,6 @@ func resolveWorkKeys(source *archive, targets []plannedTarget, lookup Credential
 		sinf, err := ParseSINF(raw)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", target.SINF, err)
-		}
-
-		credential, err := lookup(target.SINF, sinf)
-		if err != nil {
-			return nil, fmt.Errorf("credential for %s: %w", target.SINF, err)
 		}
 
 		key, err := WorkKey(credential, sinf)

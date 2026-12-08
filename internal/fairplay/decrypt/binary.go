@@ -26,24 +26,10 @@ type BinaryResult struct {
 	// Verified is true when every decrypted slice matched the pre-encryption
 	// hashes of its code signature; false when a slice has no such table.
 	Verified bool
-	// Skipped lists encrypted slices left as they are; see classifySlice.
-	Skipped []Slice
 }
 
-// Binary decrypts every encrypted slice of a Mach-O file that classifySlice
-// accepts and sets their cryptid to 0. src is not modified.
-func Binary(src []byte, records RecordFile, workKey [16]byte) ([]byte, BinaryResult, error) {
-	out := append([]byte(nil), src...)
-
-	result, err := decryptInPlace(out, records, workKey)
-	if err != nil {
-		return nil, BinaryResult{}, err
-	}
-
-	return out, result, nil
-}
-
-// decryptInPlace is Binary without the copy.
+// decryptInPlace decrypts every encrypted slice of the Mach-O file in data
+// that classifySlice accepts and sets their cryptid to 0.
 func decryptInPlace(data []byte, records RecordFile, workKey [16]byte) (BinaryResult, error) {
 	slices, err := MachOSlices(data)
 	if err != nil {
@@ -65,10 +51,6 @@ func decryptInPlace(data []byte, records RecordFile, workKey [16]byte) (BinaryRe
 		}
 
 		if verdict.outcome != outcomeDecrypt {
-			if verdict.outcome == outcomeLeave {
-				result.Skipped = append(result.Skipped, slice)
-			}
-
 			continue
 		}
 

@@ -28,13 +28,11 @@ var (
 	ErrIncomplete = errors.New("some binaries would stay encrypted")
 )
 
-// Leftover is an encrypted Mach-O slice that IPA cannot decrypt and would copy
-// with its cryptid unchanged.
+// Leftover is an encrypted Mach-O slice that IPA cannot decrypt.
 type Leftover struct {
-	Member     string // archive member name
-	CPU        string // for example "arm64", "arm64_32", "x86_64"
-	CPUSubtype uint32
-	Reason     string
+	Member string // archive member name
+	CPU    string // for example "arm64", "arm64_32", "x86_64"
+	Reason string
 }
 
 func (l Leftover) String() string {

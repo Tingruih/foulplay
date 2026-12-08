@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/signal"
@@ -36,45 +37,53 @@ output is never overwritten.`,
 				outputPath = decryptedPath(input)
 			}
 
-			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
-			defer stop()
-
-			result, err := decrypt.IPA(input, outputPath, decrypt.IPAOptions{
-				Context:    ctx,
-				Credential: decrypt.StaticCredential(credential),
-				Progress: func(p decrypt.Progress) {
-					dependencies.Logger.Log().
-						Str("binary", p.Binary).
-						Int("pages", p.Pages).
-						Bool("verified", p.Verified).
-						Msgf("decrypted %d/%d", p.Index, p.Total)
-				},
-			})
-			if err != nil {
-				return fmt.Errorf("decrypt %s: %w", input, err)
-			}
-
-			for _, binary := range result.Unverified {
-				dependencies.Logger.Log().
-					Str("binary", binary).
-					Msg("code signature has no pre-encryption hashes; plaintext not verified")
-			}
-
-			dependencies.Logger.Log().
-				Str("output", outputPath).
-				Int("binaries", len(result.Targets)).
-				Int("pages", result.Pages).
-				Int("unverified", len(result.Unverified)).
-				Bool("success", true).
-				Send()
-
-			return nil
+			return decryptIPA(cmd.Context(), input, outputPath, credential)
 		},
 	}
 
 	cmd.Flags().StringVarP(&outputPath, "output", "o", "", "destination of the decrypted IPA (default: <input>.decrypted.ipa); never overwritten")
 
 	return cmd
+}
+
+// decryptIPA decrypts the IPA at input into output with credential, shared by
+// "decrypt" and "get". Ctrl-C or SIGTERM cancels it between binaries. It logs
+// one line per decrypted binary, a warning for each binary whose plaintext
+// could not be verified, and the final result.
+func decryptIPA(ctx context.Context, input, output string, credential decrypt.Credential) error {
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	result, err := decrypt.IPA(input, output, decrypt.IPAOptions{
+		Context:    ctx,
+		Credential: credential,
+		Progress: func(p decrypt.Progress) {
+			dependencies.Logger.Log().
+				Str("binary", p.Binary).
+				Int("pages", p.Pages).
+				Bool("verified", p.Verified).
+				Msgf("decrypted %d/%d", p.Index, p.Total)
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("decrypt %s: %w", input, err)
+	}
+
+	for _, binary := range result.Unverified {
+		dependencies.Logger.Log().
+			Str("binary", binary).
+			Msg("code signature has no pre-encryption hashes; plaintext not verified")
+	}
+
+	dependencies.Logger.Log().
+		Str("output", output).
+		Int("binaries", len(result.Targets)).
+		Int("pages", result.Pages).
+		Int("unverified", len(result.Unverified)).
+		Bool("success", true).
+		Send()
+
+	return nil
 }
 
 // decryptedPath turns "App_1.0.ipa" into "App_1.0.decrypted.ipa" next to it.
