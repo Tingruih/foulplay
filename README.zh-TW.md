@@ -28,6 +28,7 @@ foulplay config                         # 設定越獄裝置的連線方式（�
 foulplay retrieve                       # 從越獄裝置提取 credential，存進 keychain（只需一次）
 foulplay get -b <bundle-id> --purchase  # 下載並解密，產出可直接使用的 IPA
 foulplay decrypt app.ipa                # 離線解密本機的 IPA，輸出 app.decrypted.ipa
+foulplay clean                          # 刪除 ~/.foulplay 與 keyring 中 foulplay 存的所有機密資訊
 ```
 
 ## Credential 提取原理

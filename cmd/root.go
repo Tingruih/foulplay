@@ -54,6 +54,7 @@ func rootCmd() *cobra.Command {
 	cmd.AddCommand(getCmd())
 	cmd.AddCommand(retrieveCmd())
 	cmd.AddCommand(configCmd())
+	cmd.AddCommand(cleanCmd())
 
 	return cmd
 }

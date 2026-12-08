@@ -60,7 +60,19 @@ func newCookieJar(stateDirectory string) http.CookieJar {
 
 // newKeychain returns a new keychain instance.
 func newKeychain(stateDirectory string, interactive bool) keychain.Keychain {
-	ring := util.Must(openKeyring(keyring.Config{
+	ring := util.Must(openKeyring(keyringConfig(stateDirectory, interactive)))
+
+	return keychain.New(keychain.Args{
+		Keyring: ring,
+		Label:   KeychainServiceName,
+	})
+}
+
+// keyringConfig is the keyring configuration every foulplay secret is stored
+// with: the system keychain when one is available, otherwise encrypted files
+// in stateDirectory.
+func keyringConfig(stateDirectory string, interactive bool) keyring.Config {
+	return keyring.Config{
 		AllowedBackends: []keyring.BackendType{
 			keyring.KeychainBackend,
 			keyring.SecretServiceBackend,
@@ -86,12 +98,7 @@ func newKeychain(stateDirectory string, interactive bool) keychain.Keychain {
 
 			return password, nil
 		},
-	}))
-
-	return keychain.New(keychain.Args{
-		Keyring: ring,
-		Label:   KeychainServiceName,
-	})
+	}
 }
 
 // initWithCommand initializes the dependencies of the command.

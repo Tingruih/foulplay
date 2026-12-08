@@ -30,6 +30,7 @@ foulplay config                         # configure how to reach the jailbroken 
 foulplay retrieve                       # extract the credential from the device and store it in the keychain (only needed once)
 foulplay get -b <bundle-id> --purchase  # download and decrypt, producing a ready-to-use IPA
 foulplay decrypt app.ipa                # decrypt a local IPA offline, writing app.decrypted.ipa
+foulplay clean                          # delete ~/.foulplay and every secret foulplay stored in the keyring
 ```
 
 ## How Credential Extraction Works
