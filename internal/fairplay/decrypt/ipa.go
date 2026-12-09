@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -44,9 +43,9 @@ type IPAResult struct {
 // IPA writes a copy of the archive at inputPath to outputPath with every
 // encrypted binary decrypted. Other members are copied without recompression.
 //
-// outputPath must not exist and is never overwritten. The archive is built in
-// a temporary file next to it and linked into place only after every binary
-// decrypted and verified, so a failure leaves no output behind. An archive in
+// An existing outputPath is overwritten. The archive is built in a temporary
+// file next to it and renamed into place only after every binary decrypted and
+// verified, so a failure leaves any existing output untouched. An archive in
 // which any encrypted slice cannot be decrypted fails with an *IncompleteError
 // before anything is written.
 //
@@ -57,7 +56,7 @@ func IPA(inputPath, outputPath string, options IPAOptions) (IPAResult, error) {
 		options.Context = context.Background()
 	}
 
-	if err := checkPaths(inputPath, outputPath); err != nil {
+	if err := checkInput(inputPath); err != nil {
 		return IPAResult{}, err
 	}
 
@@ -102,7 +101,7 @@ func IPA(inputPath, outputPath string, options IPAOptions) (IPAResult, error) {
 	return result, nil
 }
 
-func checkPaths(inputPath, outputPath string) error {
+func checkInput(inputPath string) error {
 	info, err := os.Stat(inputPath)
 	if err != nil {
 		return fmt.Errorf("input IPA: %w", err)
@@ -110,12 +109,6 @@ func checkPaths(inputPath, outputPath string) error {
 
 	if !info.Mode().IsRegular() {
 		return fmt.Errorf("input IPA %s is not a regular file", inputPath)
-	}
-
-	if _, err := os.Lstat(outputPath); err == nil {
-		return fmt.Errorf("output %s already exists; refusing to overwrite it", outputPath)
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("output: %w", err)
 	}
 
 	return nil
@@ -169,8 +162,13 @@ func writeDecrypted(reader *zip.Reader, source *archive, targets []plannedTarget
 
 	defer func() {
 		_ = temp.Close()
-		_ = os.Remove(temp.Name()) // after os.Link this only drops the temporary name
+		_ = os.Remove(temp.Name()) // after os.Rename the temp is gone; this is a no-op
 	}()
+
+	// os.CreateTemp made the file 0600, which the renamed output would keep.
+	if err := temp.Chmod(0o644); err != nil {
+		return fmt.Errorf("set temporary output permissions: %w", err)
+	}
 
 	byBinary := make(map[string]plannedTarget, len(targets))
 	for _, target := range targets {
@@ -219,9 +217,9 @@ func writeDecrypted(reader *zip.Reader, source *archive, targets []plannedTarget
 		return fmt.Errorf("close temporary output: %w", err)
 	}
 
-	// A hard link, unlike rename, fails instead of replacing a file that
-	// appeared at outputPath in the meantime.
-	if err := os.Link(temp.Name(), outputPath); err != nil {
+	// Rename replaces any existing output atomically; the original is only
+	// touched once decryption has fully succeeded.
+	if err := os.Rename(temp.Name(), outputPath); err != nil {
 		return fmt.Errorf("publish output: %w", err)
 	}
 

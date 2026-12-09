@@ -76,7 +76,7 @@ using this command.`,
 	}
 
 	app.register(cmd)
-	cmd.Flags().StringVarP(&outputPath, "output", "o", "", "The destination path of the decrypted IPA (default: <app>_<version>.ipa in the current directory); never overwritten")
+	cmd.Flags().StringVarP(&outputPath, "output", "o", "", "The destination path of the decrypted IPA (default: <app>_<version>.ipa in the current directory); overwritten if it exists")
 
 	return cmd
 }

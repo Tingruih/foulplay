@@ -22,8 +22,8 @@ func decryptCmd() *cobra.Command {
 		Long: `Decrypt every FairPlay-encrypted binary (arm64, arm64_32, arm) of an IPA
 with the account's stored 16-byte credential, verify the plaintext against the
 code signature, and write a new IPA. The credential comes from the keychain;
-run "foulplay retrieve" once first. The input is never modified and an existing
-output is never overwritten.`,
+run "foulplay retrieve" once first. The input is never modified; an existing
+output is overwritten.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			input := args[0]
@@ -41,7 +41,7 @@ output is never overwritten.`,
 		},
 	}
 
-	cmd.Flags().StringVarP(&outputPath, "output", "o", "", "destination of the decrypted IPA (default: <input>.decrypted.ipa); never overwritten")
+	cmd.Flags().StringVarP(&outputPath, "output", "o", "", "destination of the decrypted IPA (default: <input>.decrypted.ipa); overwritten if it exists")
 
 	return cmd
 }
