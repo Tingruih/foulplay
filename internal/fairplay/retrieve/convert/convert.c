@@ -8,6 +8,9 @@
  *
  * usage: convert.ios KEYBAG_PLAINTEXT SINF_OR_IPA [CREDENTIAL_OUT]
  */
+/* Declares memset_s (C11 Annex K) so secrets are wiped with a call the
+ * optimizer may not drop; must precede every include. */
+#define __STDC_WANT_LIB_EXT1__ 1
 #include "../version/version.h"
 #include "derive.h"
 #include "driver.h"
@@ -261,9 +264,10 @@ end:
     }
     free(sinf.data);
     free(keybag.data);
-    memset(core3_block, 0, sizeof(core3_block));
-    memset(context, 0, sizeof(context));
-    memset(credential, 0, sizeof(credential));
-    memset(udid, 0, sizeof(udid));
+    /* memset_s, not memset: these are dead stores at -O2 and would be removed. */
+    memset_s(core3_block, sizeof(core3_block), 0, sizeof(core3_block));
+    memset_s(context, sizeof(context), 0, sizeof(context));
+    memset_s(credential, sizeof(credential), 0, sizeof(credential));
+    memset_s(udid, sizeof(udid), 0, sizeof(udid));
     return status;
 }

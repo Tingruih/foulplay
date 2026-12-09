@@ -26,6 +26,8 @@
  *
  * Build: ../Makefile (arm64e dylib, ldid-signed; inherits fairplayd's rights).
  */
+/* Declares memset_s (C11 Annex K); must precede every include. */
+#define __STDC_WANT_LIB_EXT1__ 1
 #include "mask.h"
 #include "../version/version.h"
 
@@ -451,7 +453,7 @@ static void drain(void) {
         } else {
             logline("mask_unmask FAILED on captured masked keybag\n");
         }
-        memset(plain, 0, sizeof plain);
+        memset_s(plain, sizeof plain, 0, sizeof plain); /* memset would be a dead store */
         atomic_store_explicit(&g_masked_state, 2, memory_order_release);
     }
 }

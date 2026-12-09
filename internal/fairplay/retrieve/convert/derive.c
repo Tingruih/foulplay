@@ -1,4 +1,6 @@
 /* derive.c — see derive.h. */
+/* Declares memset_s (C11 Annex K); must precede every include. */
+#define __STDC_WANT_LIB_EXT1__ 1
 #include "derive.h"
 #include "core4_native.h"
 #include "selector_native.h"
@@ -130,7 +132,7 @@ int derive_finish(const uint8_t core3_block[16], const uint8_t context[16], cons
     size_t written = 0;
     CCCryptorStatus status = CCCrypt(kCCDecrypt, kCCAlgorithmAES, kCCOptionECBMode,
                                      key, 16, NULL, input, 16, source, 16, &written);
-    memset(key, 0, sizeof(key));
+    memset_s(key, sizeof(key), 0, sizeof(key));
     if (status != kCCSuccess || written != 16) {
         return -1;
     }
@@ -139,6 +141,6 @@ int derive_finish(const uint8_t core3_block[16], const uint8_t context[16], cons
     }
 
     tail(source, version->static_key_table, credential);
-    memset(source, 0, sizeof(source));
+    memset_s(source, sizeof(source), 0, sizeof(source));
     return 0;
 }
