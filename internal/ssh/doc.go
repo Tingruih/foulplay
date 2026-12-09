@@ -19,12 +19,17 @@
 //     private temporary copy of ssh_config. ssh then reads neither
 //     ~/.ssh/config nor /etc/ssh/ssh_config unless the text Includes them.
 //
-// foulplay adds no -o options of its own in any mode: everything about the
-// connection (keys, host keys, proxies, keep-alives) belongs to ssh_config.
-// What foulplay controls is outside ssh: a per-attempt timeout, retrying
-// exit status 255 (the usbmux tunnel resetting a new connection), and
-// splitting writes into 64 KiB pieces (the tunnel wedges on single
-// transfers around 128 KiB).
+// foulplay adds one ssh option in every mode, -o BatchMode=yes, so that ssh
+// never prompts on the terminal; everything else about the connection
+// (keys, host keys, proxies, keep-alives) belongs to ssh_config. What
+// foulplay controls is outside ssh: a per-attempt timeout, retrying exit
+// status 255 (the usbmux tunnel resetting a new connection) unless ssh's
+// error says retrying cannot help (a refused login, an unknown or changed
+// host key), and splitting writes into 64 KiB pieces (the tunnel wedges on
+// single transfers around 128 KiB).
 //
-// Passwords are not supported anywhere; authentication is keys or an agent.
+// Passwords and key passphrases are not supported anywhere: authentication
+// is a key without a passphrase or one loaded in an agent, and the device's
+// host key must already be in known_hosts (connect once by hand to accept
+// it).
 package ssh

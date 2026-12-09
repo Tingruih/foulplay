@@ -31,15 +31,31 @@ const waitDelay = 5 * time.Second
 type ExitError struct {
 	Code   int
 	Stderr string
+	// Problem is set for an ssh failure that retrying cannot fix, such as
+	// a refused login or an unknown host key: what went wrong and how to
+	// fix it. Such failures are returned at once, without retrying.
+	Problem string
+	// Attempts is how many times the command was run: more than 1 when
+	// exit 255 was retried.
+	Attempts int
 }
 
 func (e *ExitError) Error() string {
-	message := strings.TrimSpace(e.Stderr)
-	if message == "" {
-		return fmt.Sprintf("device command failed (exit %d)", e.Code)
+	if e.Problem != "" {
+		return e.Problem
 	}
 
-	return fmt.Sprintf("device command failed (exit %d): %s", e.Code, message)
+	status := fmt.Sprintf("exit %d", e.Code)
+	if e.Attempts > 1 {
+		status = fmt.Sprintf("exit %d on all %d attempts", e.Code, e.Attempts)
+	}
+
+	message := strings.TrimSpace(e.Stderr)
+	if message == "" {
+		return fmt.Sprintf("device command failed (%s)", status)
+	}
+
+	return fmt.Sprintf("device command failed (%s): %s", status, message)
 }
 
 // Client runs commands on the device with the system ssh.
@@ -80,7 +96,9 @@ func (c *Client) Close() error {
 // Run runs command in the device's login shell and returns its stdout. A
 // non-zero exit is an *ExitError. Exit 255 is retried with backoff (see
 // retries), so a command that itself exits 255, or a connection that drops
-// mid-command, may run more than once: keep commands idempotent.
+// mid-command, may run more than once: keep commands idempotent. ssh
+// failures that retrying cannot fix (see connectionProblem) are not
+// retried.
 func (c *Client) Run(ctx context.Context, command string) ([]byte, error) {
 	return c.run(ctx, command, nil)
 }
@@ -94,11 +112,17 @@ func (c *Client) RunWithInput(ctx context.Context, command string, input []byte)
 func (c *Client) run(ctx context.Context, command string, input []byte) ([]byte, error) {
 	backoff := firstBackoff
 
-	for attempt := 0; ; attempt++ {
+	for attempt := 1; ; attempt++ {
 		stdout, err := c.attempt(ctx, command, input)
 
 		var exitErr *ExitError
-		if !errors.As(err, &exitErr) || exitErr.Code != 255 || attempt == retries {
+		if !errors.As(err, &exitErr) {
+			return stdout, err
+		}
+
+		exitErr.Attempts = attempt
+
+		if exitErr.Code != 255 || exitErr.Problem != "" || attempt > retries {
 			return stdout, err
 		}
 
@@ -121,7 +145,9 @@ func (c *Client) attempt(ctx context.Context, command string, input []byte) ([]b
 	cmd.Stderr = &stderr
 	cmd.WaitDelay = waitDelay
 
-	// Without input ssh reads /dev/null, never the terminal.
+	// Without input ssh's stdin is /dev/null. That alone would not keep ssh
+	// off the terminal: its prompts open /dev/tty, which BatchMode (see
+	// target.args) turns off.
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)
 	}
@@ -141,7 +167,12 @@ func (c *Client) attempt(ctx context.Context, command string, input []byte) ([]b
 
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-		return stdout.Bytes(), &ExitError{Code: exitErr.ExitCode(), Stderr: stderr.String()}
+		failure := &ExitError{Code: exitErr.ExitCode(), Stderr: stderr.String()}
+		if failure.Code == 255 {
+			failure.Problem = c.target.connectionProblem(failure.Stderr)
+		}
+
+		return stdout.Bytes(), failure
 	}
 
 	return nil, fmt.Errorf("run %s: %w", sshExecutable, err)

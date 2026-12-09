@@ -36,7 +36,9 @@ const ExampleConfig = `# foulplay device configuration (~/.foulplay/config.yaml)
 # ssh_config  Optional ssh_config(5) text used instead of ~/.ssh/config
 #             (ssh -F). Add "Include ~/.ssh/config" to keep that file too.
 #
-# Passwords are not supported: use IdentityFile or ssh-agent.
+# Passwords are not supported: use IdentityFile or ssh-agent. foulplay never
+# answers ssh's prompts, so connect once by hand first to accept the device's
+# host key.
 #
 # ssh_alias: ipad
 # ssh_config: |

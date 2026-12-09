@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -77,14 +78,34 @@ func newTarget(config Config, opts Options) (*target, error) {
 	}, nil
 }
 
-// args returns ssh's arguments: options, destination, then extra (the
-// remote command, already quoted for the remote shell).
+// batchMode stops ssh from asking anything. Without it ssh opens /dev/tty
+// for a password, a key passphrase or an unknown host key even though its
+// stdin is not the terminal: foulplay would hang until attemptTimeout, and
+// killing ssh mid-prompt leaves the terminal with echo off. A command-line
+// -o wins over ssh_config, so this is the one option foulplay always sets.
+var batchMode = []string{"-o", "BatchMode=yes"}
+
+// args returns ssh's arguments: BatchMode, the options, the destination,
+// then extra (the remote command, already quoted for the remote shell).
 func (t *target) args(extra ...string) []string {
-	args := make([]string, 0, len(t.options)+1+len(extra))
+	args := make([]string, 0, len(batchMode)+len(t.options)+1+len(extra))
+	args = append(args, batchMode...)
 	args = append(args, t.options...)
 	args = append(args, t.destination)
 
 	return append(args, extra...)
+}
+
+// manualCommand is the command a person would type to run tool (ssh or
+// ssh-copy-id) against this target, so that they can answer the prompts
+// foulplay never answers. The temporary ssh_config copy is gone by the time
+// they read it, so that case names the setting instead of the file.
+func (t *target) manualCommand(tool string) string {
+	if t.configFile != "" {
+		return tool + " -F <a file holding your ssh_config setting> " + t.destination
+	}
+
+	return strings.Join(append(append([]string{tool}, t.options...), t.destination), " ")
 }
 
 // close removes the temporary ssh_config copy, if there is one.
