@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Tingruih/foulplay/internal/fairplay/decrypt"
@@ -83,7 +85,13 @@ The device is never rebooted; only fairplayd is restarted.`,
 
 //nolint:wrapcheck
 func runRetrieve(cmd *cobra.Command) error {
-	ctx := cmd.Context()
+	// Ctrl-C or SIGTERM cancels ctx instead of killing foulplay, so the
+	// deferred cleanupDevice and client.Close still run: killed outright,
+	// foulplay would leave the helper installed in TweakInject and its
+	// temporary ssh_config behind. stop is deferred first, so it runs last: a
+	// second Ctrl-C during cleanup is ignored (cleanupDeviceTimeout bounds it).
+	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	interactive, _ := ctx.Value(interactiveKey).(bool)
 	if !interactive || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
@@ -115,18 +123,27 @@ func runRetrieve(cmd *cobra.Command) error {
 	if exists, err := deviceFileExists(ctx, client, deviceKeybag); err != nil {
 		return err
 	} else if exists {
-		reuse, err := promptYesNo("A previously captured keybag was found on the device ("+deviceKeybag+"). Reuse it and skip re-triggering fairplayd?", true)
+		reuse, err := promptYesNo(ctx, "A previously captured keybag was found on the device ("+deviceKeybag+"). Reuse it and skip re-triggering fairplayd?", true)
 		if err != nil {
 			return err
 		}
 		keybagReady = reuse
 	}
 
+	// Registered before the first upload so an interrupted upload is cleaned
+	// up too; removing files that were never written is harmless.
+	defer func() {
+		if ctx.Err() != nil {
+			fmt.Fprintln(os.Stderr, "Interrupted; removing the helper from the device...")
+		}
+
+		cleanupDevice(client)
+	}()
+
 	// The convert binary runs on the device in both paths.
 	if err := deployConvert(ctx, client); err != nil {
 		return err
 	}
-	defer cleanupDevice(client)
 
 	if !keybagReady {
 		if err := deployInject(ctx, client); err != nil {
@@ -146,7 +163,7 @@ func runRetrieve(cmd *cobra.Command) error {
 	// also the trigger). A capture miss loops back to the picker.
 	var sinfPath string
 	for {
-		app, err := chooseApp(apps)
+		app, err := chooseApp(ctx, apps)
 		if err != nil {
 			return err
 		}
@@ -402,8 +419,9 @@ done`
 }
 
 // chooseApp prints the numbered app list and reads a selection, repeating until
-// a valid number is entered. Entering "q" (or nothing) aborts.
-func chooseApp(apps []deviceApp) (deviceApp, error) {
+// a valid number is entered. Entering "q" (or nothing) aborts, and so does
+// cancelling ctx.
+func chooseApp(ctx context.Context, apps []deviceApp) (deviceApp, error) {
 	fmt.Fprintln(os.Stderr, "Installed App Store apps on the device:")
 	for i, app := range apps {
 		fmt.Fprintf(os.Stderr, "  %d) %s\n", i+1, app.Name)
@@ -412,7 +430,7 @@ func chooseApp(apps []deviceApp) (deviceApp, error) {
 		"\nSelect an app to use. Pick one that (1) was downloaded with the Apple ID above\nand (2) you have NOT opened recently, so its code pages are not still cached.")
 
 	for {
-		line, err := readPrompt(fmt.Sprintf("Enter a number 1-%d (or 'q' to abort): ", len(apps)), false)
+		line, err := readPromptContext(ctx, fmt.Sprintf("Enter a number 1-%d (or 'q' to abort): ", len(apps)))
 		if err != nil {
 			return deviceApp{}, fmt.Errorf("read selection: %w", err)
 		}
@@ -432,21 +450,30 @@ func chooseApp(apps []deviceApp) (deviceApp, error) {
 	}
 }
 
-// triggerCapture restarts fairplayd (reloading the helper), launches the app's
-// main executable to force a FairPlay decryption, kills it, and reports whether
-// the plaintext keybag appeared. The whole sequence is one idempotent command,
-// safe to re-run if ssh retries it. Never reboots.
+// captureBudgetSeconds caps one capture attempt end to end: waiting for the
+// restarted fairplayd, then for the keybag. Measured on an iPad Air 3 (iOS
+// 18.6.2): fairplayd respawns about 0.1 s after killall, but up to ~8 s when
+// launchd throttles a daemon restarted several times in a row, and the keybag
+// appears about 0.05 s after the app starts. A hit returns as soon as the
+// keybag appears, usually within a second; only a miss waits out the budget.
+const captureBudgetSeconds = 15
+
+// triggerCapture restarts fairplayd (reloading the helper), waits for the new
+// daemon to come back, launches the app's main executable to force a FairPlay
+// decryption, and reports whether the plaintext keybag appeared. The whole
+// sequence is one idempotent command, safe to re-run if ssh retries it. Never
+// reboots.
+//
+// It polls for the keybag rather than waiting a fixed time: a capture usually
+// lands within a second of the app starting, so this returns about that fast
+// instead of always taking the whole budget, while a throttled respawn still
+// gets time to recover before the app is launched into it (see
+// captureBudgetSeconds). fairplayd writes the keybag exactly once and never
+// rewrites it, so a non-empty file is a complete capture.
 func triggerCapture(ctx context.Context, client *ssh.Client, exe string) (bool, error) {
-	fmt.Fprintln(os.Stderr, "Triggering fairplayd (this takes about 15 seconds)...")
+	fmt.Fprintln(os.Stderr, "Triggering fairplayd...")
 
-	script := "rm -f " + ssh.ShellQuote(deviceKeybag) + "\n" +
-		restartFairplayd + "\n" +
-		ssh.ShellQuote(exe) + " >/dev/null 2>&1 & p=$!\n" +
-		"sleep 12\n" +
-		"kill -9 $p 2>/dev/null || true\n" +
-		"if [ -e " + ssh.ShellQuote(deviceKeybag) + " ]; then echo captured; else echo none; fi"
-
-	out, err := runScript(ctx, client, script)
+	out, err := runScript(ctx, client, captureScript(exe))
 	if err != nil {
 		return false, fmt.Errorf("trigger fairplayd: %w", err)
 	}
@@ -460,6 +487,48 @@ func triggerCapture(ctx context.Context, client *ssh.Client, exe string) (bool, 
 	}
 
 	return captured, nil
+}
+
+// captureScript builds the device shell for one capture attempt: clear any old
+// keybag, restart fairplayd, wait for a pid that was not running before (the
+// reloaded daemon), launch exe to trigger a decryption, then poll for the
+// keybag. Both waits share one wall-clock deadline, so the whole attempt is
+// bounded by captureBudgetSeconds whether or not it hits; the app is launched
+// even if no new pid appeared in time, so a slow respawn degrades to the old
+// launch-immediately behaviour rather than skipping the trigger.
+// "captured"/"none" on stdout is the only output.
+//
+// Written for the device's POSIX sh with no pgrep or awk: fairplayd pids come
+// from ps, matched by the executable path ps reports; the deadline uses date,
+// and sleep takes fractional seconds (Procursus coreutils).
+func captureScript(exe string) string {
+	keybag := ssh.ShellQuote(deviceKeybag)
+
+	return fmt.Sprintf(`fairplayd_pids() {
+  ps -axo pid=,comm= 2>/dev/null | while read pid comm; do
+    case "$comm" in */fairplayd.A2|*/fairplayd.H2) echo "$pid" ;; esac
+  done
+}
+rm -f %[1]s
+old=" $(fairplayd_pids | tr '\n' ' ') "
+%[2]s
+deadline=$(($(date +%%s) + %[3]d))
+while [ "$(date +%%s)" -lt "$deadline" ]; do
+  new=
+  for p in $(fairplayd_pids); do
+    case "$old" in *" $p "*) ;; *) new=1 ;; esac
+  done
+  [ -n "$new" ] && break
+  sleep 0.1
+done
+%[4]s >/dev/null 2>&1 & app=$!
+while [ "$(date +%%s)" -lt "$deadline" ]; do
+  [ -s %[1]s ] && break
+  sleep 0.2
+done
+kill -9 $app 2>/dev/null || true
+if [ -s %[1]s ]; then echo captured; else echo none; fi`,
+		keybag, restartFairplayd, captureBudgetSeconds, ssh.ShellQuote(exe))
 }
 
 // runConvert runs the device convert binary. The rm guard means a convert that
@@ -481,9 +550,10 @@ func runConvert(ctx context.Context, client *ssh.Client, sinfPath string) error 
 
 // cleanupDevice removes the uploaded binaries, the credential and the injected
 // helper, then restarts fairplayd to drop the helper. The plaintext keybag is
-// kept (reusable). Best effort: it runs even after ctx is cancelled.
+// kept (reusable). Best effort: it uses its own context, so it still runs
+// after the command's context was cancelled.
 func cleanupDevice(client *ssh.Client) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), cleanupDeviceTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), cleanupDeviceTimeout)
 	defer cancel()
 
 	script := "rm -f " + ssh.ShellQuote(deviceConvert) + " " + ssh.ShellQuote(deviceCredential) + " " +
@@ -512,14 +582,15 @@ func runScript(ctx context.Context, client *ssh.Client, script string) ([]byte, 
 	return client.Run(ctx, "sh -c "+ssh.ShellQuote(script)) //nolint:wrapcheck
 }
 
-// promptYesNo asks a yes/no question with the given default.
-func promptYesNo(question string, def bool) (bool, error) {
+// promptYesNo asks a yes/no question with the given default. Cancelling ctx
+// ends the wait for an answer.
+func promptYesNo(ctx context.Context, question string, def bool) (bool, error) {
 	suffix := " [Y/n] "
 	if !def {
 		suffix = " [y/N] "
 	}
 
-	line, err := readPrompt(question+suffix, false)
+	line, err := readPromptContext(ctx, question+suffix)
 	if err != nil {
 		return false, fmt.Errorf("read answer: %w", err)
 	}

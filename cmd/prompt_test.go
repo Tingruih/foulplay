@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"strings"
 
@@ -45,4 +46,39 @@ var _ = Describe("Masked input", func() {
 		Entry("end of stream", "secret"),
 		Entry("Ctrl-D", "secret\x04"),
 	)
+})
+
+var _ = Describe("Line input with a context", func() {
+	It("returns the line without its line ending", func() {
+		line, err := readLineContext(context.Background(), strings.NewReader("3\r\n"))
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(line).To(Equal("3"))
+	})
+
+	It("stops waiting when the context is cancelled during a blocked read", func() {
+		reader, writer := io.Pipe()
+		DeferCleanup(writer.Close)
+
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+
+		go func() {
+			_, err := readLineContext(ctx, reader)
+			done <- err
+		}()
+
+		Consistently(done, "50ms").ShouldNot(Receive())
+		cancel()
+		Eventually(done).Should(Receive(MatchError(context.Canceled)))
+	})
+
+	It("does not read when the context is already cancelled", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		_, err := readLineContext(ctx, strings.NewReader("y\n"))
+
+		Expect(err).To(MatchError(context.Canceled))
+	})
 })

@@ -37,7 +37,7 @@ afterwards. Nothing on the jailbroken device is touched.`,
 					return errors.New("refusing to delete without confirmation in non-interactive mode; use the \"--yes\" flag")
 				}
 
-				ok, err := promptYesNo("Delete "+root+" and all foulplay secrets in the keyring?", false)
+				ok, err := promptYesNo(cmd.Context(), "Delete"+root+" and all foulplay secrets in the keyring?", false)
 				if err != nil {
 					return err
 				}
