@@ -101,8 +101,8 @@ func checkRegion(slice Slice) error {
 		return malformed("%s encrypted region exceeds its slice", slice.CPU())
 	case (slice.Offset+slice.CryptOff)%pageSize != 0:
 		return malformed("%s encrypted region is not page-aligned", slice.CPU())
-	case slice.CryptIDOffset >= slice.Offset+slice.CryptOff:
-		return malformed("%s cryptid lies inside its encrypted region", slice.CPU())
+	case slice.CryptIDOffset+4 > slice.Offset+slice.CryptOff:
+		return malformed("%s cryptid overlaps its encrypted region", slice.CPU())
 	}
 
 	return nil

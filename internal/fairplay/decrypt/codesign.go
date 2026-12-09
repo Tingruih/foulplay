@@ -122,15 +122,17 @@ func verifyDirectory(directory, sliceData []byte, slice Slice) (bool, error) {
 	first := slice.CryptOff / page
 	last := (slice.CryptOff + slice.CryptSize - 1) / page
 
-	if codeLimit > uint64(len(sliceData)) || last >= codeSlots || preEncryptOffset+codeSlots*hashSize > len(directory) {
+	// The signed code must cover the whole encrypted range, or the table
+	// cannot vouch for all of it. A signature produced by codesign always
+	// does, since it lies after __TEXT; this rejects a malformed one that
+	// would otherwise leave pages unchecked yet report them verified.
+	if codeLimit > uint64(len(sliceData)) || codeLimit < uint64(slice.CryptOff+slice.CryptSize) ||
+		last >= codeSlots || preEncryptOffset+codeSlots*hashSize > len(directory) {
 		return false, nil
 	}
 
 	for i := first; i <= last; i++ {
 		lo, hi := i*page, min((i+1)*page, int(codeLimit))
-		if lo >= hi {
-			break
-		}
 
 		h := newHash()
 		h.Write(sliceData[lo:hi])

@@ -7,6 +7,7 @@ import (
 	"crypto/md5"
 	"encoding/binary"
 	"fmt"
+	"io"
 )
 
 // CredentialSize is the length of an account credential in bytes.
@@ -24,6 +25,13 @@ const (
 // Credential is the 16-byte account-bound secret that unwraps SINF priv
 // records. It is a key: never log or print it.
 type Credential [CredentialSize]byte
+
+// Format prints a placeholder for every fmt verb (%v, %+v, %#v, %x, ...), so
+// passing a Credential to fmt or a log message by mistake never reveals it.
+// Code that needs the bytes uses credential[:].
+func (Credential) Format(state fmt.State, _ rune) {
+	_, _ = io.WriteString(state, "decrypt.Credential(redacted)")
+}
 
 // ParseCredential checks the length of a raw credential.
 func ParseCredential(raw []byte) (Credential, error) {
